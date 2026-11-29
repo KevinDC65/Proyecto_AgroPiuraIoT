@@ -5,6 +5,36 @@ entrada explica **qué** cambió y **por qué**, para que cualquier integrante p
 el estado actual sin leer todo el código.
 
 ---
+## 27/11/2026 · D1: coordenadas de los cultivos limitadas a la región de Piura
+
+Primer paso del issue #4 (D1 · Histórico escalable y datos válidos). Hasta ahora la latitud
+y la longitud de un cultivo solo se validaban contra el rango mundial (−90 a 90 y −180 a
+180), así que se podían registrar parcelas en cualquier parte del mundo.
+
+**Cambiado:**
+- `CultivoService.erroresDeUbicacion(...)`: devuelve, por campo, el error de una latitud o
+  longitud fuera de la región. Cada coordenada sigue siendo opcional: solo se valida la que
+  viene con valor. `crear` y `actualizar` rechazan con `ReglaNegocioException` si se las
+  llama sin pasar por el formulario; `guardar` (seeder y pruebas) no valida.
+- `CultivoController`: al crear o editar, el error se muestra bajo el campo `latitud` o
+  `longitud` del formulario, sin duplicar un error de formato ya detectado. No se tocó
+  ninguna anotación `@PreAuthorize`.
+- Límites configurables con `agro.cultivo.region.latitud-min`, `latitud-max`,
+  `longitud-min` y `longitud-max`. Si no se definen se usan los valores del código: −6.4,
+  −4.0, −81.4 y −79.0, aproximados para el departamento de Piura y **pendientes de
+  confirmar con una fuente oficial**. `application.properties.example` no cambia.
+- Pruebas nuevas en `CultivoServiceTest`: rechazo al crear y al actualizar, aceptación de
+  coordenadas de Piura y detalle del campo inválido. Total: 123 pruebas, 111 activas y 12
+  de telemetría desactivadas hasta el issue A2.
+
+**Verificado:** `.\mvnw.cmd test` en verde; en el navegador (escritorio y 390 px), al crear o
+editar un cultivo, las coordenadas fuera de Piura muestran el error bajo cada campo y no
+se guardan, y las de Piura se registran.
+
+**Pendiente de D1:** paginación del histórico y de las alertas, agregación diaria y la
+propuesta sobre "Pagos" y el plan.
+
+---
 
 ## 17/11/2026 · Integración de los cambios del 12/11/2026
 

@@ -65,6 +65,7 @@ public class CultivoController {
     @PostMapping
     public String crear(@Valid @ModelAttribute("form") CultivoForm form, BindingResult errores,
                         Authentication auth, Model model, RedirectAttributes flash) {
+        marcarUbicacionFueraDeRegion(form, errores);
         if (errores.hasErrors()) {
             model.addAttribute("cultivoId", null);
             return "cultivos/form";
@@ -100,6 +101,7 @@ public class CultivoController {
     public String actualizar(@PathVariable Integer id,
                              @Valid @ModelAttribute("form") CultivoForm form,
                              BindingResult errores, Model model, RedirectAttributes flash) {
+        marcarUbicacionFueraDeRegion(form, errores);
         if (errores.hasErrors()) {
             model.addAttribute("cultivoId", id);
             return "cultivos/form";
@@ -161,4 +163,18 @@ public class CultivoController {
         }
         return "redirect:/cultivos/" + id;
     }
+
+    /**
+     * Muestra bajo la latitud o la longitud el error de coordenadas fuera de la
+     * región de Piura (D1). La regla vive en el servicio; aquí solo se traslada al
+     * formulario, sin repetir un campo que ya tiene un error de formato.
+     */
+    private void marcarUbicacionFueraDeRegion(CultivoForm form, BindingResult errores) {
+        cultivos.erroresDeUbicacion(form).forEach((campo, mensaje) -> {
+            if (!errores.hasFieldErrors(campo)) {
+                errores.rejectValue(campo, "region", mensaje);
+            }
+        });
+    }
 }
+

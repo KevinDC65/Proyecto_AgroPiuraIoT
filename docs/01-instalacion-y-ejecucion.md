@@ -78,6 +78,8 @@ Otras propiedades útiles (en `application.properties`):
 | `agro.demo.admin.habilitado` | `true` | `false` desactiva el administrador de demostración |
 | `clima.cache.minutos` | `30` | Minutos que se guarda en caché el clima de cada ubicación |
 | `clima.openweather.url` | API 2.5 oficial | Cambiar el proveedor o usar un simulador |
+| `agro.cultivo.region.latitud-min`, `agro.cultivo.region.latitud-max` | `-6.4`, `-4.0` | Latitud mínima y máxima aceptada para un cultivo (aproximada para Piura) |
+| `agro.cultivo.region.longitud-min`, `agro.cultivo.region.longitud-max` | `-81.4`, `-79.0` | Longitud mínima y máxima aceptada para un cultivo (aproximada para Piura) |
 | `spring.jpa.hibernate.ddl-auto` | `validate` | **No cambiar**: Hibernate solo comprueba el esquema, nunca lo modifica |
 
 La clave gratuita de OpenWeatherMap se obtiene en <https://openweathermap.org/api>.
@@ -149,6 +151,7 @@ Se genera en `target/site/apidocs`.
 | El panel de clima no aparece | Sin `OPENWEATHER_API_KEY` o el cultivo no tiene ubicación | Es el comportamiento esperado |
 | El mapa muestra un aviso en lugar del mapa | Sin internet: Leaflet y los mapas se cargan de internet | Conectarse a internet |
 | Un cultivo no aparece en el mapa | No tiene latitud y longitud | Editar el cultivo y completarlas |
+| Al guardar un cultivo: "La latitud (o longitud) debe estar dentro de la región de Piura" | Las coordenadas caen fuera de los límites configurados | Corregirlas, o ajustar `agro.cultivo.region.*` |
 | "Simular lectura" avisa que no hay nodos | El cultivo no tiene nodos con sensores | Registrar un nodo en el detalle del cultivo, o ejecutar `migracion-datos-anteriores.sql` si son nodos antiguos |
 | Al ingresar no aparece ningún cultivo, aunque la BD tiene datos | Los cultivos no tienen administrador (datos anteriores a los permisos por cultivo) | `database/migracion-datos-anteriores.sql` con tu correo |
 | No sé con qué cuenta entrar | — | Ver [10-usuarios-de-prueba.md](10-usuarios-de-prueba.md) |

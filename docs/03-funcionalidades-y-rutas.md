@@ -5,7 +5,7 @@
 | RF | Descripción | Estado | Dónde |
 |---|---|:---:|---|
 | RF-01 | Registro e inicio de sesión con contraseña cifrada (BCrypt) | ✔ | `AuthController`, `UsuarioService` |
-| RF-02 | CRUD de cultivos y gestión de nodos IoT | ✔ | `CultivoController`, `CultivoService` |
+| RF-02 | CRUD de cultivos (las coordenadas deben estar dentro de la región de Piura) y gestión de nodos IoT | ✔ | `CultivoController`, `CultivoService` |
 | RF-03 | Umbrales mínimo/máximo por cultivo y variable | ✔ | `UmbralController`, `UmbralService` |
 | RF-04 | Dashboard con el resumen de los cultivos | ✔ | `DashboardController`, `DashboardService` |
 | RF-05 | Motor de alertas y notificaciones | ✔ | `AlertaController`, `AlertasService` |

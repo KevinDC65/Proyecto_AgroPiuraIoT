@@ -17,11 +17,15 @@ import com.utp.AgroPiuraIoT.repository.SensorRepository;
 import com.utp.AgroPiuraIoT.repository.TipoSensorRepository;
 import com.utp.AgroPiuraIoT.repository.UsuarioCultivoRepository;
 import com.utp.AgroPiuraIoT.repository.UsuarioRepository;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +47,22 @@ public class CultivoService {
     private final SensorRepository sensores;
     private final TipoSensorRepository tipos;
     private final AlertasService alertas;
+
+    // Límites de la región de Piura para las coordenadas de un cultivo (D1).
+    // Se pueden cambiar con las propiedades agro.cultivo.region.*; el valor inicial
+    // de cada campo aplica cuando la propiedad no está definida (p. ej. en pruebas
+    // unitarias que crean el servicio sin Spring).
+    @Value("${agro.cultivo.region.latitud-min:-6.4}")
+    private BigDecimal latitudMin = new BigDecimal("-6.4");
+
+    @Value("${agro.cultivo.region.latitud-max:-4.0}")
+    private BigDecimal latitudMax = new BigDecimal("-4.0");
+
+    @Value("${agro.cultivo.region.longitud-min:-81.4}")
+    private BigDecimal longitudMin = new BigDecimal("-81.4");
+
+    @Value("${agro.cultivo.region.longitud-max:-79.0}")
+    private BigDecimal longitudMax = new BigDecimal("-79.0");
 
     public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
                           UsuarioRepository usuarios, UsuarioCultivoRepository accesos,
@@ -99,6 +119,7 @@ public class CultivoService {
      */
     @Transactional
     public Cultivo crear(CultivoForm form, String correoCreador) {
+        validarUbicacion(form);
         Usuario creador = usuarios.findByCorreo(correoCreador)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario", correoCreador));
         Rol administrador = roles.findByNombreRolIgnoreCase(AccesoService.ROL_ADMINISTRADOR)
@@ -116,6 +137,7 @@ public class CultivoService {
 
     @Transactional
     public Cultivo actualizar(Integer id, CultivoForm form) {
+        validarUbicacion(form);
         Cultivo cultivo = buscar(id);
         aplicar(form, cultivo);
         return cultivos.save(cultivo);
@@ -176,6 +198,37 @@ public class CultivoService {
     private void invalidarCacheUmbrales(Cultivo cultivo) {
         for (DispositivoIoT dispositivo : cultivo.getDispositivos()) {
             alertas.invalidarCacheUmbrales(dispositivo.getIdDispositivo());
+        }
+    }
+
+    /**
+     * Errores de ubicación por campo ({@code "latitud"} y {@code "longitud"}) si las
+     * coordenadas caen fuera de la región de Piura (D1); vacío si son válidas. La
+     * latitud y la longitud siguen siendo opcionales: solo se valida la que venga
+     * con valor. El controlador lo usa para mostrar cada mensaje bajo su campo.
+     */
+    public Map<String, String> erroresDeUbicacion(CultivoForm form) {
+        Map<String, String> errores = new LinkedHashMap<>();
+        BigDecimal latitud = form.latitud();
+        if (latitud != null
+                && (latitud.compareTo(latitudMin) < 0 || latitud.compareTo(latitudMax) > 0)) {
+            errores.put("latitud", "La latitud debe estar dentro de la región de Piura (entre "
+                    + latitudMin.toPlainString() + " y " + latitudMax.toPlainString() + ")");
+        }
+        BigDecimal longitud = form.longitud();
+        if (longitud != null
+                && (longitud.compareTo(longitudMin) < 0 || longitud.compareTo(longitudMax) > 0)) {
+            errores.put("longitud", "La longitud debe estar dentro de la región de Piura (entre "
+                    + longitudMin.toPlainString() + " y " + longitudMax.toPlainString() + ")");
+        }
+        return errores;
+    }
+
+    /** Última defensa del servicio: aunque se llame sin pasar por el formulario web. */
+    private void validarUbicacion(CultivoForm form) {
+        Map<String, String> errores = erroresDeUbicacion(form);
+        if (!errores.isEmpty()) {
+            throw new ReglaNegocioException(String.join(". ", errores.values()));
         }
     }
 

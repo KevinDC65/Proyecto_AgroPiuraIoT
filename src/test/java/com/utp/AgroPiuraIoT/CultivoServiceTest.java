@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +49,12 @@ class CultivoServiceTest {
     private CultivoForm formulario() {
         return new CultivoForm("Mango - Parcela A", "mango", "San Lorenzo",
                 new java.math.BigDecimal("3.20"), null, null);
+    }
+
+    private CultivoForm formularioConCoordenadas(String latitud, String longitud) {
+        return new CultivoForm("Mango - Parcela A", "mango", "San Lorenzo",
+                new java.math.BigDecimal("3.20"),
+                new java.math.BigDecimal(latitud), new java.math.BigDecimal(longitud));
     }
 
     @Test
@@ -137,5 +144,56 @@ class CultivoServiceTest {
                 () -> cultivos.asignarDispositivo(creado.getIdCultivo(), 999999));
         assertThrows(ReglaNegocioException.class,
                 () -> cultivos.asignarDispositivo(creado.getIdCultivo(), nodo.getIdDispositivo()));
+    }
+
+    // D1: las coordenadas de un cultivo deben estar dentro de la región de Piura.
+    // Las pruebas usan valores claramente dentro o fuera para no depender de los
+    // límites exactos configurados en agro.cultivo.region.*.
+
+    @Test
+    void rechazaCoordenadasFueraDePiuraAlCrearYActualizar() {
+        usuarios.registrar(new RegistroRequest("Dueño", "dueno.region@test.pe", "secreta123", "secreta123"));
+        Cultivo existente = cultivos.guardar(formulario());
+
+        assertThrows(ReglaNegocioException.class,
+                () -> cultivos.crear(formularioConCoordenadas("40.0", "-80.5"), "dueno.region@test.pe"));
+        assertThrows(ReglaNegocioException.class,
+                () -> cultivos.crear(formularioConCoordenadas("-5.2", "10.0"), "dueno.region@test.pe"));
+        assertThrows(ReglaNegocioException.class,
+                () -> cultivos.actualizar(existente.getIdCultivo(), formularioConCoordenadas("40.0", "-80.5")));
+        assertThrows(ReglaNegocioException.class,
+                () -> cultivos.actualizar(existente.getIdCultivo(), formularioConCoordenadas("-5.2", "10.0")));
+
+        assertNull(cultivos.buscar(existente.getIdCultivo()).getLatitud(),
+                "un cultivo rechazado no debe modificar el existente");
+    }
+
+    @Test
+    void indicaQueCampoDeUbicacionEsInvalido() {
+        assertTrue(cultivos.erroresDeUbicacion(formulario()).isEmpty(),
+                "sin coordenadas no hay error: son opcionales");
+        assertTrue(cultivos.erroresDeUbicacion(formularioConCoordenadas("-5.2", "-80.5")).isEmpty());
+        assertEquals(java.util.Set.of("latitud"),
+                cultivos.erroresDeUbicacion(formularioConCoordenadas("40.0", "-80.5")).keySet());
+        assertEquals(java.util.Set.of("longitud"),
+                cultivos.erroresDeUbicacion(formularioConCoordenadas("-5.2", "10.0")).keySet());
+        assertEquals(java.util.Set.of("latitud", "longitud"),
+                cultivos.erroresDeUbicacion(formularioConCoordenadas("40.0", "10.0")).keySet());
+    }
+
+    @Test
+    void aceptaCoordenadasDentroDePiura() {
+        usuarios.registrar(new RegistroRequest("Dueño", "dueno.region@test.pe", "secreta123", "secreta123"));
+
+        // Cerca de Tambogrande
+        Cultivo creado = cultivos.crear(formularioConCoordenadas("-4.93", "-80.34"), "dueno.region@test.pe");
+        assertEquals(0, new java.math.BigDecimal("-4.93").compareTo(creado.getLatitud()));
+        assertEquals(0, new java.math.BigDecimal("-80.34").compareTo(creado.getLongitud()));
+
+        // Cerca de Chulucanas
+        Cultivo actualizado = cultivos.actualizar(creado.getIdCultivo(),
+                formularioConCoordenadas("-5.10", "-80.16"));
+        assertEquals(0, new java.math.BigDecimal("-5.10").compareTo(actualizado.getLatitud()));
+        assertEquals(0, new java.math.BigDecimal("-80.16").compareTo(actualizado.getLongitud()));
     }
 }
