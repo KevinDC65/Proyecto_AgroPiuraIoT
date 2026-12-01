@@ -20,6 +20,7 @@ import com.utp.AgroPiuraIoT.repository.UsuarioRepository;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -44,12 +45,13 @@ public class CultivoService {
     private final TipoSensorRepository tipos;
     private final AlertasService alertas;
     private final NodoTokenService tokens;
+    private final AuditoriaService auditoria;
 
     public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
                           UsuarioRepository usuarios, UsuarioCultivoRepository accesos,
                           RolRepository roles, SensorRepository sensores,
                           TipoSensorRepository tipos, AlertasService alertas,
-                          NodoTokenService tokens) {
+                          NodoTokenService tokens, AuditoriaService auditoria) {
         this.cultivos = cultivos;
         this.dispositivos = dispositivos;
         this.usuarios = usuarios;
@@ -59,6 +61,7 @@ public class CultivoService {
         this.tipos = tipos;
         this.alertas = alertas;
         this.tokens = tokens;
+        this.auditoria = auditoria;
     }
 
     /**
@@ -120,15 +123,34 @@ public class CultivoService {
         acceso.setCultivo(cultivo);
         acceso.setRol(administrador);
         accesos.save(acceso);
+        auditoria.registrar(
+                creador,
+                AuditoriaService.ACCION_CULTIVO_CREADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                cultivo.getIdCultivo(),
+                "Cultivo '" + cultivo.getNombre() + "' creado");
         log.info("Cultivo {} creado por {}", cultivo.getIdCultivo(), correoCreador);
         return cultivo;
     }
 
     @Transactional
     public Cultivo actualizar(Integer id, CultivoForm form) {
+        return actualizar(id, form, null);
+    }
+
+    /** Actualiza los datos del cultivo y registra el cambio en auditoría (C2). */
+    @Transactional
+    public Cultivo actualizar(Integer id, CultivoForm form, String correoActor) {
         Cultivo cultivo = buscar(id);
         aplicar(form, cultivo);
-        return cultivos.save(cultivo);
+        Cultivo guardado = cultivos.save(cultivo);
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_CULTIVO_ACTUALIZADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                id,
+                "Cultivo '" + guardado.getNombre() + "' actualizado");
+        return guardado;
     }
 
     /**
@@ -139,28 +161,86 @@ public class CultivoService {
      */
     @Transactional
     public void eliminar(Integer id) {
+        eliminar(id, null);
+    }
+
+    /** Elimina el cultivo y registra la acción en auditoría atribuida a {@code correoActor} (C2). */
+    @Transactional
+    public void eliminar(Integer id, String correoActor) {
         Cultivo cultivo = buscar(id);
+        String nombreCultivo = cultivo.getNombre();
         invalidarCacheUmbrales(cultivo);
         int nodosEliminados = dispositivos.eliminarExclusivosDeCultivo(id);
         cultivos.delete(cultivo);
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_CULTIVO_ELIMINADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                id,
+                "Cultivo '" + nombreCultivo + "' eliminado (" + nodosEliminados + " nodo(s) exclusivos)");
         log.info("Cultivo {} eliminado junto con {} nodo(s) sin otro cultivo", id, nodosEliminados);
     }
 
+    /** Asignación interna sin verificación de propiedad de nodo (seeder y pruebas heredadas). */
     @Transactional
     public void asignarDispositivo(Integer idCultivo, Integer idDispositivo) {
+        asignarDispositivoInterno(idCultivo, idDispositivo, null, false);
+    }
+
+    /**
+     * Asigna un nodo existente a un cultivo verificando propiedad contra IDOR/BOLA (C3):
+     * el nodo solo puede vincularse si aún no pertenece a ningún cultivo o si el usuario
+     * autenticado es administrador de todos los cultivos a los que ese nodo ya pertenece.
+     */
+    @Transactional
+    public void asignarDispositivo(Integer idCultivo, Integer idDispositivo, String correoActor) {
+        if (StringUtils.isBlank(correoActor)) {
+            throw new ReglaNegocioException("Se requiere un usuario autenticado para asignar nodos");
+        }
+        asignarDispositivoInterno(idCultivo, idDispositivo, correoActor, true);
+    }
+
+    private void asignarDispositivoInterno(Integer idCultivo, Integer idDispositivo,
+                                           String correoActor, boolean verificarPropiedad) {
         if (idDispositivo == null) {
             throw new ReglaNegocioException("Indica el ID del nodo a asignar");
         }
         Cultivo cultivo = buscar(idCultivo);
-        DispositivoIoT dispositivo = dispositivos.findById(idDispositivo)
-                .orElseThrow(() -> new ReglaNegocioException(
-                        "No existe un nodo con ID " + idDispositivo));
+        DispositivoIoT dispositivo = dispositivos.findById(idDispositivo).orElse(null);
+        if (dispositivo == null) {
+            if (verificarPropiedad) {
+                // Mismo mensaje que nodo ajeno para no permitir enumeración de IDs de dispositivos.
+                throw new ReglaNegocioException(
+                        "No tienes permiso para asignar el nodo #" + idDispositivo);
+            }
+            throw new ReglaNegocioException("No existe un nodo con ID " + idDispositivo);
+        }
+        if (verificarPropiedad) {
+            List<Cultivo> cultivosDelNodo = cultivos.findByDispositivosIdDispositivo(idDispositivo);
+            if (!cultivosDelNodo.isEmpty()) {
+                Set<Integer> administrados = idsAdministradosPor(correoActor);
+                boolean administraTodos = cultivosDelNodo.stream()
+                        .allMatch(c -> administrados.contains(c.getIdCultivo()));
+                if (!administraTodos) {
+                    log.warn("Intento bloqueado de asignar nodo {} ajeno al cultivo {} por {}",
+                            idDispositivo, idCultivo, correoActor);
+                    throw new ReglaNegocioException(
+                            "No tienes permiso para asignar el nodo #" + idDispositivo);
+                }
+            }
+        }
         if (!cultivo.getDispositivos().add(dispositivo)) {
             throw new ReglaNegocioException(
                     "El nodo #" + idDispositivo + " ya está asignado a este cultivo");
         }
         // Cambian los umbrales que aplican al nodo: el motor de alertas no debe usar los cacheados.
         alertas.invalidarCacheUmbrales(idDispositivo);
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_NODO_ASIGNADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                idCultivo,
+                "Nodo #" + idDispositivo + " asignado al cultivo " + cultivo.getNombre());
     }
 
     /**

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{components/layout :: head('Mi perfil')}"></head>
+<body class="app">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="shell">
+    <aside th:replace="~{components/layout :: sidebar('perfil')}"></aside>
+    <main class="principal" id="contenido">
+        <header class="encabezado">
+            <div class="encabezado-texto">
+                <nav class="migas" aria-label="Ruta">
+                    <ol>
+                        <li><a th:href="@{/dashboard}">Inicio</a></li>
+                        <li aria-current="page">Mi perfil</li>
+                    </ol>
+                </nav>
+                <h1 th:text="${usuario.nombre}">Mi perfil</h1>
+                <div class="encabezado-meta">
+                    <span th:text="${usuario.correo}">usuario@correo.com</span>
+                    <span th:if="${usuario.fechaRegistro != null}"
+                          th:text="'Registrado el ' + ${#temporals.format(usuario.fechaRegistro, 'dd/MM/yyyy')}">Registrado el 01/11/2026</span>
+                    <span class="estado ok" th:if="${usuario.estaActivo()}">Activo</span>
+                    <span class="estado sin-datos" th:unless="${usuario.estaActivo()}">Inactivo</span>
+                </div>
+            </div>
+        </header>
+
+        <p class="aviso error" role="alert" th:if="${error}">
+            <svg th:replace="~{components/icons :: icono('alerta')}"></svg>
+            <span th:text="${error}"></span>
+        </p>
+        <p class="aviso ok" role="status" th:if="${mensaje}">
+            <svg th:replace="~{components/icons :: icono('check-circulo')}"></svg>
+            <span th:text="${mensaje}"></span>
+        </p>
+
+        <div class="rejilla">
+            <section class="panel" aria-labelledby="t-datos">
+                <div class="panel-cabeza">
+                    <div>
+                        <h2 id="t-datos">Datos personales</h2>
+                        <p>Actualiza el nombre que se muestra en tus cultivos y registros de actividad</p>
+                    </div>
+                </div>
+                <form th:action="@{/perfil/nombre}" th:object="${perfilForm}" method="post" class="form panel-cuerpo" novalidate>
+                    <label class="campo">
+                        <span>Correo electrónico</span>
+                        <input type="email" th:value="${usuario.correo}" disabled readonly aria-readonly="true">
+                        <small>El correo identifica tu cuenta y no puede modificarse.</small>
+                    </label>
+                    <label class="campo" th:classappend="${#fields.hasErrors('nombre')} ? ' con-error'">
+                        <span>Nombre completo</span>
+                        <input type="text" th:field="*{nombre}" required maxlength="150" autocomplete="name"
+                               placeholder="Tu nombre completo">
+                        <span class="error" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}"></span>
+                    </label>
+                    <div class="form-acciones">
+                        <button class="btn primario" type="submit">Guardar nombre</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="panel" aria-labelledby="t-contrasena">
+                <div class="panel-cabeza">
+                    <div>
+                        <h2 id="t-contrasena">Cambiar contraseña</h2>
+                        <p>Mínimo 8 caracteres combinando al menos una letra y un número</p>
+                    </div>
+                </div>
+                <form th:action="@{/perfil/contrasena}" th:object="${contrasenaForm}" method="post" class="form panel-cuerpo" novalidate>
+                    <p class="aviso error" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        <svg th:replace="~{components/icons :: icono('alerta')}"></svg>
+                        <span th:each="err : ${#fields.globalErrors()}" th:text="${err}"></span>
+                    </p>
+                    <label class="campo" th:classappend="${#fields.hasErrors('contrasenaActual')} ? ' con-error'">
+                        <span>Contraseña actual</span>
+                        <input type="password" th:field="*{contrasenaActual}" required autocomplete="current-password"
+                               placeholder="Tu contraseña actual">
+                        <span class="error" th:if="${#fields.hasErrors('contrasenaActual')}" th:errors="*{contrasenaActual}"></span>
+                    </label>
+                    <label class="campo" th:classappend="${#fields.hasErrors('nuevaContrasena')} ? ' con-error'">
+                        <span>Nueva contraseña</span>
+                        <input type="password" th:field="*{nuevaContrasena}" required minlength="8" maxlength="72"
+                               autocomplete="new-password" placeholder="Mín. 8 caracteres, letras y números">
+                        <small>Entre 8 y 72 caracteres, con al menos una letra y un número.</small>
+                        <span class="error" th:if="${#fields.hasErrors('nuevaContrasena')}" th:errors="*{nuevaContrasena}"></span>
+                    </label>
+                    <label class="campo" th:classappend="${#fields.hasErrors('confirmacion')} ? ' con-error'">
+                        <span>Confirmar nueva contraseña</span>
+                        <input type="password" th:field="*{confirmacion}" required minlength="8" maxlength="72"
+                               autocomplete="new-password" placeholder="Repite la nueva contraseña">
+                        <span class="error" th:if="${#fields.hasErrors('confirmacion')}" th:errors="*{confirmacion}"></span>
+                    </label>
+                    <div class="form-acciones">
+                        <button class="btn primario" type="submit">Actualizar contraseña</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <section class="panel" aria-labelledby="t-desactivar" style="margin-top:1.25rem">
+            <div class="panel-cabeza">
+                <div>
+                    <h2 id="t-desactivar">Desactivar cuenta</h2>
+                    <p>Al desactivar tu cuenta se cerrará tu sesión y ya no podrás volver a iniciar sesión.</p>
+                </div>
+            </div>
+            <div class="panel-cuerpo">
+                <p class="aviso info" role="status" th:if="${not #lists.isEmpty(cultivosUnicoAdmin)}" style="margin-bottom:1rem">
+                    <svg th:replace="~{components/icons :: icono('escudo')}"></svg>
+                    <span>
+                        Actualmente eres el único administrador de:
+                        <strong th:text="${#strings.listJoin(cultivosUnicoAdmin, ', ')}">Cultivo</strong>.
+                        Debes asignar otro administrador en esos cultivos antes de poder desactivar tu cuenta.
+                    </span>
+                </p>
+                <form th:action="@{/perfil/desactivar}" method="post"
+                      data-confirmar="¿Seguro que deseas desactivar tu cuenta? Tu sesión se cerrará y no podrás iniciar sesión nuevamente.">
+                    <button class="btn peligro" type="submit">
+                        <svg th:replace="~{components/icons :: icono('alerta')}"></svg> Desactivar mi cuenta
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

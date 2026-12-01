@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{components/layout :: head('Actividad')}"></head>
+<body class="app">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="shell">
+    <aside th:replace="~{components/layout :: sidebar('cultivos')}"></aside>
+    <main class="principal" id="contenido">
+        <header class="encabezado">
+            <div class="encabezado-texto">
+                <nav class="migas" aria-label="Ruta">
+                    <ol>
+                        <li><a th:href="@{/dashboard}">Inicio</a></li>
+                        <li><a th:href="@{/cultivos}">Cultivos</a></li>
+                        <li><a th:href="@{/cultivos/{id}(id=${cultivo.idCultivo})}" th:text="${cultivo.nombre}">Mango</a></li>
+                        <li aria-current="page">Actividad</li>
+                    </ol>
+                </nav>
+                <h1 th:text="'Actividad de ' + ${cultivo.nombre}">Actividad</h1>
+            </div>
+            <div class="encabezado-acciones">
+                <a class="btn secundario" th:href="@{/cultivos/{id}(id=${cultivo.idCultivo})}">
+                    <svg th:replace="~{components/icons :: icono('atras')}"></svg> Volver al cultivo
+                </a>
+            </div>
+        </header>
+
+        <section class="panel" aria-labelledby="t-actividad">
+            <div class="panel-cabeza">
+                <div>
+                    <h2 id="t-actividad">Registro de auditoría</h2>
+                    <p>Historial de cambios de configuración, accesos, umbrales y dispositivos del cultivo</p>
+                </div>
+                <span class="suave" th:text="${#lists.size(eventos)} + ' evento(s)'">0 evento(s)</span>
+            </div>
+
+            <div class="vacio" th:if="${#lists.isEmpty(eventos)}">
+                <span class="vacio-icono"><svg th:replace="~{components/icons :: icono('escudo')}"></svg></span>
+                <strong>Sin actividad registrada todavía</strong>
+                <p>Los cambios realizados en este cultivo, sus accesos, umbrales y nodos aparecerán aquí.</p>
+            </div>
+
+            <div class="tabla-marco" th:unless="${#lists.isEmpty(eventos)}">
+                <table class="tabla apilable">
+                    <thead>
+                    <tr>
+                        <th>Fecha y hora</th>
+                        <th>Usuario</th>
+                        <th>Acción</th>
+                        <th>Entidad</th>
+                        <th>Detalle</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${eventos}">
+                        <td data-etiqueta="Fecha" class="num"
+                            th:text="${e.fecha != null} ? ${#temporals.format(e.fecha, 'dd/MM/yyyy HH:mm:ss')} : '—'">01/12/2026 10:15:00</td>
+                        <td data-etiqueta="Usuario" class="td-titulo">
+                            <span class="celda-principal" th:text="${e.usuario != null} ? ${e.usuario.nombre} : 'Sistema'">Ana Pérez</span>
+                            <span class="celda-sub" th:if="${e.usuario != null}" th:text="${e.usuario.correo}">ana@correo.com</span>
+                        </td>
+                        <td data-etiqueta="Acción">
+                            <span class="estado" th:text="${#strings.replace(e.accion, '_', ' ')}">UMBRAL ACTUALIZADO</span>
+                        </td>
+                        <td data-etiqueta="Entidad"
+                            th:text="${e.idEntidad != null} ? ${#strings.capitalize(e.entidad)} + ' #' + ${e.idEntidad} : ${#strings.capitalize(e.entidad)}">Cultivo #1</td>
+                        <td data-etiqueta="Detalle" th:text="${e.detalle} ?: '—'">Detalle del evento</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -61,7 +61,10 @@ class NodoTokenServiceTest {
         String token = registro.token();
         DispositivoIoT nodo = dispositivos.findById(registro.nodo().getIdDispositivo()).orElseThrow();
 
-        assertEquals(43, token.length(), "256 bits en Base64 URL sin relleno");
+        String prefijo = NodoTokenService.PREFIJO_TOKEN + nodo.getIdDispositivo() + "_";
+        assertTrue(token.startsWith(prefijo), "El token incluye prefijo ap_<idNodo>_ para búsqueda O(1)");
+        assertEquals(43, token.substring(prefijo.length()).length(), "256 bits de secreto en Base64 URL sin relleno");
+        assertTrue(token.length() <= 72, "El token completo cabe dentro del límite de 72 bytes de BCrypt");
         assertTrue(nodo.tieneToken());
         assertNotEquals(token, nodo.getTokenHash(), "El token no se guarda en texto plano");
         assertFalse(nodo.getTokenHash().contains(token));

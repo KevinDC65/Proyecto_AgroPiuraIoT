@@ -36,13 +36,16 @@ public class AccesoService {
     private final UsuarioRepository usuarios;
     private final RolRepository roles;
     private final CultivoRepository cultivos;
+    private final AuditoriaService auditoria;
 
     public AccesoService(UsuarioCultivoRepository accesos, UsuarioRepository usuarios,
-                         RolRepository roles, CultivoRepository cultivos) {
+                         RolRepository roles, CultivoRepository cultivos,
+                         AuditoriaService auditoria) {
         this.accesos = accesos;
         this.usuarios = usuarios;
         this.roles = roles;
         this.cultivos = cultivos;
+        this.auditoria = auditoria;
     }
 
     /** Usuarios con acceso al cultivo y su rol. */
@@ -57,6 +60,15 @@ public class AccesoService {
      */
     @Transactional
     public UsuarioCultivo asignar(Integer idCultivo, String correo, String nombreRol) {
+        return asignar(idCultivo, correo, nombreRol, null);
+    }
+
+    /**
+     * Asigna o actualiza el rol de un usuario en un cultivo y registra la acción
+     * en auditoría atribuida a {@code correoActor} (C2).
+     */
+    @Transactional
+    public UsuarioCultivo asignar(Integer idCultivo, String correo, String nombreRol, String correoActor) {
         if (StringUtils.isBlank(correo)) {
             throw new ReglaNegocioException("El correo es obligatorio");
         }
@@ -77,6 +89,12 @@ public class AccesoService {
         UsuarioCultivo acceso = existente.orElseGet(() -> nuevoAcceso(usuario, cultivo));
         acceso.setRol(rol);
         UsuarioCultivo guardado = accesos.save(acceso);
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_ACCESO_ASIGNADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                idCultivo,
+                "Rol " + nombreRol + " asignado a " + usuario.getCorreo() + " en cultivo " + cultivo.getNombre());
         log.info("Acceso al cultivo {} asignado a {} como {}", idCultivo, usuario.getCorreo(), nombreRol);
         return guardado;
     }
@@ -84,6 +102,12 @@ public class AccesoService {
     /** Quita el acceso de un usuario a un cultivo (nunca al último administrador). */
     @Transactional
     public void quitar(Integer idCultivo, String correo) {
+        quitar(idCultivo, correo, null);
+    }
+
+    /** Quita el acceso de un usuario a un cultivo y registra la revocación en auditoría (C2). */
+    @Transactional
+    public void quitar(Integer idCultivo, String correo, String correoActor) {
         Usuario usuario = buscarUsuario(correo);
         Optional<UsuarioCultivo> acceso =
                 accesos.findByCultivoIdCultivoAndUsuarioIdUsuario(idCultivo, usuario.getIdUsuario());
@@ -93,7 +117,16 @@ public class AccesoService {
         if (esAdministrador(acceso.get())) {
             exigirOtroAdministrador(idCultivo, "No puedes quitar al único administrador del cultivo");
         }
+        String nombreCultivo = acceso.get().getCultivo() != null
+                ? acceso.get().getCultivo().getNombre()
+                : "#" + idCultivo;
         accesos.delete(acceso.get());
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_ACCESO_REVOCADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                idCultivo,
+                "Acceso revocado a " + usuario.getCorreo() + " en cultivo " + nombreCultivo);
         log.info("Acceso al cultivo {} retirado a {}", idCultivo, usuario.getCorreo());
     }
 

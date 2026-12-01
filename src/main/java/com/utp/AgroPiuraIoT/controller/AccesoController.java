@@ -45,9 +45,10 @@ public class AccesoController {
     public String asignar(@PathVariable Integer idCultivo,
                           @RequestParam(defaultValue = "") String correo,
                           @RequestParam(defaultValue = "") String rol,
+                          Authentication auth,
                           RedirectAttributes flash) {
         try {
-            accesos.asignar(idCultivo, correo, rol);
+            accesos.asignar(idCultivo, correo, rol, auth.getName());
             flash.addFlashAttribute("mensaje", "Acceso asignado correctamente");
         } catch (ReglaNegocioException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -59,9 +60,10 @@ public class AccesoController {
     @PreAuthorize("@permisos.puedeAdministrar(#idCultivo, authentication)")
     public String quitar(@PathVariable Integer idCultivo,
                          @RequestParam(defaultValue = "") String correo,
+                         Authentication auth,
                          RedirectAttributes flash) {
         try {
-            accesos.quitar(idCultivo, correo);
+            accesos.quitar(idCultivo, correo, auth.getName());
             flash.addFlashAttribute("mensaje", "Acceso retirado");
         } catch (ReglaNegocioException e) {
             flash.addFlashAttribute("error", e.getMessage());

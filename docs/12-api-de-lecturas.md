@@ -123,15 +123,18 @@ Un error 400 o 404 rechaza **todo** el lote (no se guarda ninguna lectura).
 ## 5. Token del nodo
 
 - Se genera al pulsar **Registrar nodo nuevo** (o **Regenerar token**) en el detalle del
-  cultivo: 32 bytes aleatorios (`SecureRandom`) en Base64 URL, 43 caracteres.
+  cultivo con formato estructurado `ap_<idNodo>_<secreto>` (C3): el prefijo identifica al nodo
+  para validar el Bearer en **O(1)** por clave primaria (sin escaneo O(N) con BCrypt) y el
+  secreto contiene 32 bytes aleatorios (`SecureRandom`) en Base64 URL sin relleno (43 caracteres;
+  el token completo cabe en el límite de 72 bytes de BCrypt).
 - Se muestra **una sola vez** en un aviso del detalle del cultivo (`tokenNodo`). Hay que
   copiarlo y grabarlo en el ESP32 o cliente simulado. No se puede volver a consultar.
 - En la BD solo se guarda su hash BCrypt (`dispositivo_iot.token_hash`). Nunca aparece en
   los logs ni en la tabla `auditoria`.
 - Si se pierde, el administrador del cultivo puede regenerarlo y el anterior queda
   invalidado de inmediato.
-- Los nodos creados antes de A1 no tienen token: deben regenerar uno antes de enviar
-  lecturas a la API.
+- Los nodos creados antes de A1/C3 sin prefijo `ap_<id>_` deben regenerar su token desde el
+  detalle del cultivo antes de enviar lecturas a la API.
 
 ## 6. Última conexión y estado del nodo
 

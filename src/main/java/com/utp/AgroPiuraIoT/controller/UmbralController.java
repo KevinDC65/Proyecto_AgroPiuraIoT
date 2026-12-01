@@ -71,10 +71,11 @@ public class UmbralController {
     @PreAuthorize("@permisos.puedeAdministrar(#idCultivo, authentication)")
     public String guardar(@PathVariable Integer idCultivo,
                           @Valid @ModelAttribute("form") UmbralForm form,
-                          BindingResult errores, Model model, RedirectAttributes flash) {
+                          BindingResult errores, Authentication auth,
+                          Model model, RedirectAttributes flash) {
         if (!errores.hasErrors()) {
             try {
-                umbrales.guardar(idCultivo, form);
+                umbrales.guardar(idCultivo, form, auth.getName());
                 flash.addFlashAttribute("mensaje", "Umbral guardado");
                 return "redirect:/cultivos/" + idCultivo + "/umbrales";
             } catch (ReglaNegocioException e) {
@@ -88,8 +89,8 @@ public class UmbralController {
     @PostMapping("/cultivos/{idCultivo:\\d+}/umbrales/{idUmbral:\\d+}/eliminar")
     @PreAuthorize("@permisos.puedeAdministrar(#idCultivo, authentication)")
     public String eliminar(@PathVariable Integer idCultivo, @PathVariable Integer idUmbral,
-                           RedirectAttributes flash) {
-        umbrales.eliminar(idCultivo, idUmbral);
+                           Authentication auth, RedirectAttributes flash) {
+        umbrales.eliminar(idCultivo, idUmbral, auth.getName());
         flash.addFlashAttribute("mensaje", "Umbral eliminado");
         return "redirect:/cultivos/" + idCultivo + "/umbrales";
     }
