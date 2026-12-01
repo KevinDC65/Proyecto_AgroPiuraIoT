@@ -22,11 +22,11 @@
 --   - colaborador@agropiura.com / AgroColab2026  (colaborador en Mango y Limón)
 --   - usuario@agropiura.com     / AgroUser2026   (sin cultivos, prueba de aislamiento)
 --
--- Tokens de nodos demo (hash BCrypt guardado en dispositivo_iot.token_hash):
---   - Mango (Tambogrande) : demo-token-mango-tambogrande-2026
---   - Limón (Chulucanas)  : demo-token-limon-chulucanas-2026
---   - Banano (Sullana)    : demo-token-banano-sullana-2026
---   - Arroz (Catacaos)    : demo-token-arroz-catacaos-2026
+-- Tokens de nodos demo:
+--   Se siembran hashes BCrypt de referencia; debido a la validación O(1) con formato
+--   estructurado `ap_<idNodo>_<secreto>` (C3), para enviar telemetría en vivo contra
+--   `POST /api/telemetria` regenera el token una vez desde `/cultivos/{id}` (botón
+--   "Regenerar token") para obtener un Bearer válido ligado al ID generado.
 -- =====================================================================
 
 BEGIN;

@@ -16,23 +16,25 @@
 | — | Simulador de lecturas (demostración) | ✔ | `SimuladorService` |
 
 Elementos resueltos o retirados respecto a la versión inicial:
-- Bloqueo por intentos fallidos, política de contraseñas y auditoría transversal implementados (C1).
+- Bloqueo por intentos fallidos, política de contraseñas, perfil propio, auditoría en uso, cabecera CSP, fix IDOR de nodos y tokens O(1) implementados (C1, C2, C3).
 - Recepción real de lecturas desde nodos ESP32 habilitada en `POST /api/telemetria` con token Bearer y prevención de duplicados (A1, A2, A3).
 - Alertas agrupadas por episodios con severidad y cierre automático al volver al rango (B1).
 - Elementos sin lógica de negocio ("Pagos" y "Plan Productor") retirados del menú lateral (D2).
 
-Pendientes en integración desde otras ramas de sprint: paginación del histórico y alertas / agregación diaria (D1), plantillas de umbrales, recomendaciones y atención con responsable (B2), perfil de usuario y vista de actividad por cultivo (C2).
+Pendientes en integración desde ramas en curso: paginación del histórico y alertas / agregación diaria (D1) y plantillas de umbrales, recomendaciones y atención con responsable (B2).
 
 ## Pantallas
 
 | Pantalla | Qué muestra | Acciones |
 |---|---|---|
 | **Portada** `/` | Presentación del producto con una vista de ejemplo de la app (datos ilustrativos) | Ingresar, crear cuenta |
-| **Login** `/login` | Formulario de acceso; avisos de error, bloqueo temporal y sesión cerrada | — |
+| **Login** `/login` | Formulario de acceso; avisos de error, bloqueo temporal, cuenta desactivada y sesión cerrada | — |
 | **Registro** `/registro` | Nombre, correo, contraseña (mín. 8 caracteres, letras y números) y confirmación | — |
 | **Dashboard** `/dashboard` | Indicadores operativos (cultivos activos, alertas abiertas, humedad y temperatura promedio), indicadores de gestión (% de lecturas en rango 7d, tiempo medio de cierre de alertas, disponibilidad de nodos), estado por cultivo y panel de clima | Ir al detalle de cada cultivo, abrir mapa |
 | **Cultivos** `/cultivos` | Tabla de cultivos del usuario (tarjetas en celular) | Nuevo, exportar a Excel, ver detalle |
-| **Detalle de cultivo** `/cultivos/{id}` | Datos del cultivo, nodos asignados con estado de conexión (`En línea`/`Sin conexión`/`Inactivo`), accesos rápidos | Simular lectura, registrar/asignar/activar/desactivar nodo, regenerar token, editar, eliminar, umbrales, histórico, accesos |
+| **Detalle de cultivo** `/cultivos/{id}` | Datos del cultivo, nodos asignados con estado de conexión (`En línea`/`Sin conexión`/`Inactivo`), accesos rápidos | Simular lectura, registrar/asignar/activar/desactivar nodo, regenerar token, editar, eliminar, umbrales, histórico, accesos, actividad (admin) |
+| **Actividad** `/cultivos/{id}/actividad` | Historial de auditoría del cultivo y sus nodos (solo administrador) | Consultar trazabilidad de cambios |
+| **Mi perfil** `/perfil` | Datos de la cuenta autenticada | Editar nombre, cambiar contraseña, desactivar cuenta |
 | **Umbrales** `/cultivos/{id}/umbrales` | Umbral de cada variable con su banda de rango | Guardar o eliminar umbral |
 | **Alertas** `/alertas` | Notificaciones no leídas, episodios de alerta (severidad y estado) y alertas de nodo sin conexión | Marcar leída, marcar atendida, atender alerta de nodo |
 | **Accesos** `/cultivos/{id}/accesos` | Personas con acceso y su rol | Asignar por correo, cambiar rol, quitar |
@@ -80,13 +82,11 @@ Todas las rutas, salvo las públicas y la API de nodos, requieren sesión web. "
 | GET | `/cultivos/{id}/historico/exportar.xlsx?desde=&hasta=` | Miembro | Excel del histórico con el mismo filtro |
 | GET | `/cultivos/{id}/reporte.xlsx?desde=&hasta=` | Miembro | Reporte integral Excel de 3 hojas (`Resumen e Indicadores`, `Lecturas`, `Alertas`), auditado (`REPORTE_EXPORTADO`) |
 | GET | `/mapa` | Sesión | Mapa geoespacial de cultivos propios |
-
-### Rutas planificadas para integración de C2 (cuenta y actividad)
-
-| Método | Ruta | Permiso | Descripción |
-|---|---|---|---|
-| GET / POST | `/perfil` | Sesión | Gestión de cuenta propia: editar nombre, cambiar contraseña y desactivar cuenta (C2) |
-| GET | `/cultivos/{id}/actividad` | Admin | Historial de auditoría y actividad registrada sobre el cultivo (C2) |
+| GET | `/perfil` | Sesión | Gestión de cuenta propia (C2) |
+| POST | `/perfil/nombre` | Sesión | Actualizar nombre del usuario (auditado, C2) |
+| POST | `/perfil/contrasena` | Sesión | Cambiar contraseña validando clave actual y política C1 (auditado, C2) |
+| POST | `/perfil/desactivar` | Sesión | Desactivar cuenta propia si no es último admin de ningún cultivo (auditado, C2) |
+| GET | `/cultivos/{id}/actividad` | Admin | Historial de auditoría y actividad registrada sobre el cultivo y sus nodos (C2) |
 
 Un cultivo ajeno o inexistente responde **403** (no revela qué ids existen). Una ruta
 inexistente responde **404**.

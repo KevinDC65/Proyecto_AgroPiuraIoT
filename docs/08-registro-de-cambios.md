@@ -6,6 +6,20 @@ el estado actual sin leer todo el código.
 
 ---
 
+## 01/12/2026 · Integración de cierre v1.0.0: E1, E2, C2, C3, D2, D3 y E3
+
+Se completaron e integraron en `main` los 7 issues pendientes de los frentes C, D y E:
+
+- **E1 · CI, producción y datos demo:** flujo `.github/workflows/ci.yml` (JDK 25 + PostgreSQL 17 + `esquema.sql` + `mvnw test` + validación idempotente de `datos-demo.sql`), perfil de producción `src/main/resources/application-prod.properties.example` y script idempotente `database/datos-demo.sql` con 4 cultivos de Piura y 30 días de lecturas.
+- **E2 · Docker y despliegue:** `Dockerfile` multi-stage (JDK 25 → JRE 25, usuario no-root), `docker-compose.yml` (app + PostgreSQL 17), `.dockerignore` y guía ampliada en `docs/01-instalacion-y-ejecucion.md`.
+- **C2 · Perfil, auditoría en uso y CSP:** rutas `/perfil` (editar nombre, cambiar contraseña con validación actual y política C1, desactivación bloqueada si es único administrador de algún cultivo), auditoría extendida en `AccesoService`, `UmbralService`, `CultivoService` y exportaciones, vista `/cultivos/{id}/actividad` solo para administradores y cabecera `Content-Security-Policy` + `Referrer-Policy` + `X-Frame-Options` en `SecurityConfig`.
+- **C3 · Cierre de seguridad:** corrección de vulnerabilidad IDOR/BOLA en `CultivoService.asignarDispositivo` (impide vincular nodos ajenos), validación O(1) de tokens Bearer con formato estructurado `ap_<idNodo>_<secreto>` en `NodoTokenService`/`TokenNodoService` y actualización de `docs/05-seguridad-y-permisos.md` y `docs/12-api-de-lecturas.md`.
+- **D2 y D3 · Indicadores, reportes y rendimiento:** KPIs en `DashboardService`/`dashboard.html` (% de lecturas en rango 7d, tiempo medio de cierre de alertas, disponibilidad de nodos), tendencia semanal en `HistoricoService`/`historico/lista.html`, reporte integral Excel de 3 hojas (`ReporteController` en `/cultivos/{id}/reporte.xlsx` + `ReporteCultivoExcelExporter`), retiro de "Pagos / Plan Productor" sin lógica en `layout.html`, eliminación de N+1 en dashboard y doble consulta en histórico, y tabla de rutas actualizada en `docs/03-funcionalidades-y-rutas.md`.
+- **E3 · Entrega v1.0.0:** `pom.xml` actualizado a versión `1.0.0` con metadatos completos, plan formal de pruebas de aceptación (`CA-01` a `CA-19`) en `docs/07-pruebas-y-verificacion.md`, nuevo `docs/14-guion-presentacion.md` (con Plan B sin red/sin ESP32) e índice actualizado en `docs/README.md`.
+- **Pruebas:** suite total ampliada a **28 clases / 209 pruebas** (**204 activas**, **5 `@Disabled`** en `ValidacionAgronomicaTest`); las 37 pruebas unitarias sin BD pasan en verde (`BUILD SUCCESS`).
+
+---
+
 ## 25/11/2026 · B3 · Validación agronómica (#12)
 
 Primera parte del issue B3, adelantada mientras B1 (#2), B2 (#7) y A2 (#6) se integran.
