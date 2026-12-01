@@ -1,15 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-AgroPiura IoT - Simulador de uno o varios nodos ESP32 (A2).
+AgroPiura IoT - Simulador de uno o varios nodos ESP32 (A2/A3).
 
 Envía lecturas reales a POST /api/telemetria autenticándose con el token Bearer
-del nodo. Compatible con Python 3 y Python 2.7 sin dependencias externas.
+estructurado ap_<idNodo>_<secreto> del nodo. Compatible con Python 3 y Python 2.7
+sin dependencias externas.
 
 Ejemplos:
-  python iot/simulador_nodo.py --token ap_1_xxxx
-  python iot/simulador_nodo.py --token ap_1_xxxx --intervalo 10 --ciclos 5
-  python iot/simulador_nodo.py --token ap_1_xxxx --anomalia --ciclos 3
+  python3 iot/simulador_nodo.py --token ap_1_<secreto_43_chars>
+  python3 iot/simulador_nodo.py --token ap_1_<secreto_43_chars> --intervalo 10 --ciclos 5
+  python3 iot/simulador_nodo.py --token ap_1_<secreto_43_chars> --anomalia --ciclos 3
+  python3 iot/simulador_nodo.py --token ap_1_<secreto_43_chars> --con-fecha --repetir-ultimo --ciclos 1
 """
 
 from __future__ import print_function
@@ -28,7 +30,7 @@ except ImportError:
     import urllib2 as urlerr
 
 
-def generar_lote(forzar_anomalia):
+def generar_lote(forzar_anomalia, con_fecha=False):
     if forzar_anomalia:
         humedad_suelo = round(random.uniform(8.0, 18.0), 2)
         temperatura = round(random.uniform(37.5, 43.0), 2)
@@ -40,7 +42,7 @@ def generar_lote(forzar_anomalia):
         humedad_amb = round(random.uniform(50.0, 75.0), 2)
         ph_suelo = round(random.uniform(6.0, 7.2), 2)
 
-    return {
+    lote = {
         "lecturas": [
             {"tipoSensor": "humedad_suelo", "valor": humedad_suelo},
             {"tipoSensor": "temperatura_ambiente", "valor": temperatura},
@@ -48,6 +50,16 @@ def generar_lote(forzar_anomalia):
             {"tipoSensor": "ph_suelo", "valor": ph_suelo},
         ]
     }
+    if con_fecha:
+        lote["fechaHora"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    return lote
+
+
+def etiqueta_nodo(token, idx):
+    partes = token.split("_")
+    if len(partes) >= 3 and partes[0] == "ap":
+        return partes[1]
+    return "#%d" % idx
 
 
 def enviar_telemetria(url, token, payload):
@@ -72,6 +84,17 @@ def enviar_telemetria(url, token, payload):
         return 0, "Error de conexión: " + str(e.reason)
 
 
+def reenviar_ultimos(url, ultimos_lotes):
+    marca = datetime.now().strftime("%H:%M:%S")
+    for idx, token, payload in ultimos_lotes:
+        codigo, cuerpo = enviar_telemetria(url, token, payload)
+        etiqueta = etiqueta_nodo(token, idx)
+        print(
+            "[%s] Reenvío duplicado (A3) - Nodo %s (fechaHora=%s) -> HTTP %d: %s"
+            % (marca, etiqueta, payload.get("fechaHora", "sin fecha"), codigo, cuerpo)
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Simulador de nodos IoT para AgroPiura IoT")
     parser.add_argument(
@@ -83,7 +106,7 @@ def main():
         "--token",
         action="append",
         required=True,
-        help="Token Bearer del nodo (puedes repetir --token para simular varios nodos)",
+        help="Token Bearer ap_<idNodo>_<secreto> del nodo (repetible para varios nodos)",
     )
     parser.add_argument(
         "--intervalo",
@@ -102,21 +125,43 @@ def main():
         action="store_true",
         help="Envía valores fuera de rango típico para ejercitar alertas por episodio",
     )
+    parser.add_argument(
+        "--con-fecha",
+        action="store_true",
+        help="Incluye fechaHora ISO local actual (AAAA-MM-DDTHH:MM:SS) en cada lote",
+    )
+    parser.add_argument(
+        "--repetir-ultimo",
+        action="store_true",
+        help="Reenvía el último lote con la misma fechaHora para demostrar deduplicación A3 (activa --con-fecha automáticamente)",
+    )
     args = parser.parse_args()
 
+    incluir_fecha = args.con_fecha or args.repetir_ultimo
+    ultimos_lotes = []
     ronda = 0
     try:
         while args.ciclos == 0 or ronda < args.ciclos:
             ronda += 1
             marca = datetime.now().strftime("%H:%M:%S")
+            ultimos_lotes = []
             for idx, token in enumerate(args.token, 1):
-                payload = generar_lote(args.anomalia)
+                payload = generar_lote(args.anomalia, con_fecha=incluir_fecha)
+                ultimos_lotes.append((idx, token, payload))
                 codigo, cuerpo = enviar_telemetria(args.url, token, payload)
-                partes = token.split("_")
-                etiqueta = partes[1] if len(partes) >= 3 and partes[0] == "ap" else "#%d" % idx
-                print("[%s] Ronda %d - Nodo %s -> HTTP %d: %s" % (marca, ronda, etiqueta, codigo, cuerpo))
+                etiqueta = etiqueta_nodo(token, idx)
+                extra_fecha = " (fechaHora=%s)" % payload["fechaHora"] if incluir_fecha else ""
+                print(
+                    "[%s] Ronda %d - Nodo %s%s -> HTTP %d: %s"
+                    % (marca, ronda, etiqueta, extra_fecha, codigo, cuerpo)
+                )
+            if args.repetir_ultimo and args.ciclos == 0:
+                reenviar_ultimos(args.url, ultimos_lotes)
             if args.ciclos == 0 or ronda < args.ciclos:
                 time.sleep(max(0.5, args.intervalo))
+
+        if args.repetir_ultimo and args.ciclos > 0 and ultimos_lotes:
+            reenviar_ultimos(args.url, ultimos_lotes)
     except KeyboardInterrupt:
         print("\nSimulador detenido por el usuario.")
     return 0
