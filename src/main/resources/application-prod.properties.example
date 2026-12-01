@@ -1,0 +1,65 @@
+# =====================================================================
+# AgroPiura IoT - Perfil de producción (SPRING_PROFILES_ACTIVE=prod)
+#
+# Copiar a src/main/resources/application-prod.properties (ignorado por git)
+# o montar como archivo externo con --spring.config.additional-location.
+# NUNCA escribir contraseñas ni claves API en este archivo: todas las
+# credenciales deben provenir de variables de entorno.
+# =====================================================================
+
+spring.application.name=AgroPiuraIoT
+
+# Base de datos PostgreSQL (obligatorio definir DB_URL, DB_USER y DB_PASSWORD)
+spring.datasource.url=${DB_URL}
+spring.datasource.username=${DB_USER}
+spring.datasource.password=${DB_PASSWORD}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# El esquema lo gobierna database/esquema.sql; Hibernate solo valida
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.open-in-view=false
+spring.jpa.show-sql=false
+
+# Clima OpenWeatherMap (opcional; sin clave el módulo se desactiva sin error)
+clima.openweather.api-key=${OPENWEATHER_API_KEY:}
+clima.cache.minutos=${CLIMA_CACHE_MINUTOS:30}
+
+# Seguridad de cuentas demo: DESACTIVADAS en producción
+agro.demo.admin.habilitado=false
+
+# Errores HTTP: nunca exponer trazas ni mensajes internos
+server.error.include-stacktrace=never
+server.error.include-message=never
+server.error.include-binding-errors=never
+server.error.include-exception=false
+
+# Cookies de sesión seguras (definir COOKIE_SECURE=false solo en pruebas HTTP locales)
+server.servlet.session.cookie.http-only=true
+server.servlet.session.cookie.secure=${COOKIE_SECURE:true}
+server.servlet.session.cookie.same-site=lax
+server.servlet.session.timeout=30m
+
+# Cabeceras de proxy inverso (Nginx / Traefik / balanceador TLS)
+server.forward-headers-strategy=framework
+
+# Registro en archivo rotativo
+logging.file.name=${LOG_FILE:logs/agropiura.log}
+logging.level.root=INFO
+logging.level.com.utp.AgroPiuraIoT=INFO
+logging.level.org.springframework=WARN
+logging.level.org.hibernate=ERROR
+
+# Reglas de seguridad de cuentas (C1)
+agro.seguridad.max-intentos-fallidos=5
+agro.seguridad.bloqueo-minutos=15
+
+# Reglas agronómicas de severidad (B1)
+agro.alertas.severidad.porcentaje-moderada=10
+agro.alertas.severidad.porcentaje-critica=25
+agro.alertas.severidad.minutos-escalamiento=60
+
+# Monitoreo de nodos IoT (A2)
+agro.iot.nodo.minutos-en-linea=30
+agro.iot.nodo.horas-alerta-sin-conexion=6
+agro.iot.monitor.habilitado=true
+agro.iot.monitor.intervalo-ms=300000
