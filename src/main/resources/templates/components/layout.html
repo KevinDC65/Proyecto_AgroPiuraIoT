@@ -69,12 +69,8 @@
                 <a class="nav-item" th:classappend="${activo} == 'historico' ? ' activo'"
                    th:attr="aria-current=${activo} == 'historico' ? 'page' : null" th:href="@{/historico}">
                     <svg th:replace="~{components/icons :: icono('grafica')}"></svg> Histórico</a>
-                <span class="nav-item pronto" aria-disabled="true">
-                    <svg th:replace="~{components/icons :: icono('tarjeta')}"></svg> Pagos
-                    <span class="sello-pronto">Pronto</span></span>
             </nav>
             <div class="sidebar-pie">
-                <div class="plan"><strong>Plan Productor</strong>S/ 129 al mes</div>
                 <div class="usuario" sec:authorize="isAuthenticated()">
                     <a th:href="@{/perfil}"
                        th:attr="aria-current=${activo} == 'perfil' ? 'page' : null"
