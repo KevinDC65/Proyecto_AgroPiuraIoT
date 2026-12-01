@@ -81,9 +81,15 @@
             <div class="panel-cabeza">
                 <div>
                     <h2 id="t-serie">Serie temporal</h2>
-                    <p>Lecturas de cada variable en el rango de fechas seleccionado</p>
+                    <p th:text="${agregacionDiaria} ? 'Promedio diario por variable en el rango seleccionado' : 'Lecturas de cada variable en el rango de fechas seleccionado'">Lecturas de cada variable en el rango de fechas seleccionado</p>
                 </div>
             </div>
+            <p class="aviso info aviso-agregacion" role="status" th:if="${agregacionDiaria and not #lists.isEmpty(puntos)}">
+                <svg th:replace="~{components/icons :: icono('grafica')}"></svg>
+                <span><strong>Vista agregada por día (promedio diario):</strong> el rango supera los
+                    <th:block th:text="${diasAgregacionDiaria != null ? diasAgregacionDiaria : 14}">14</th:block>
+                    días, por lo que la gráfica agrupa los valores por día. La tabla paginada y las exportaciones conservan todas las lecturas individuales.</span>
+            </p>
             <div class="vacio" th:if="${#lists.isEmpty(puntos)}">
                 <span class="vacio-icono"><svg th:replace="~{components/icons :: icono('grafica')}"></svg></span>
                 <strong>Sin lecturas en este rango</strong>
@@ -95,16 +101,16 @@
             </div>
         </section>
 
-        <section class="panel" aria-labelledby="t-lecturas" th:unless="${#lists.isEmpty(puntos)}">
+        <section class="panel" aria-labelledby="t-lecturas" th:if="${paginaLecturas != null and paginaLecturas.totalElements > 0}">
             <div class="panel-cabeza">
                 <h2 id="t-lecturas">Lecturas</h2>
-                <span class="suave" th:text="${#lists.size(puntos)} + ' registros'">48 registros</span>
+                <span class="suave" th:text="${paginaLecturas.totalElements} + ' registros'">48 registros</span>
             </div>
             <div class="tabla-marco alto">
                 <table class="tabla apilable">
                     <thead><tr><th>Fecha y hora</th><th>Variable</th><th class="der">Valor</th><th>Estado</th></tr></thead>
                     <tbody>
-                    <tr th:each="p : ${puntos}">
+                    <tr th:each="p : ${paginaLecturas.content}">
                         <td data-etiqueta="Fecha" class="num" th:text="${p.fechaHora}">17/11 08:40</td>
                         <td data-etiqueta="Variable" th:text="${#strings.capitalize(#strings.replace(p.variable, '_', ' '))}">Humedad suelo</td>
                         <td data-etiqueta="Valor" class="der num" th:text="${#numbers.formatDecimal(p.valor, 1, 2)} + ' ' + ${p.unidad}">48,00 %</td>
@@ -116,6 +122,22 @@
                     </tbody>
                 </table>
             </div>
+            <nav class="paginacion" aria-label="Paginación de lecturas" th:if="${paginaLecturas.totalPages > 1}">
+                <span class="suave paginacion-info"
+                      th:text="'Página ' + (${paginaLecturas.number} + 1) + ' de ' + ${paginaLecturas.totalPages} + ' · ' + ${paginaLecturas.totalElements} + ' registros'">Página 1 de 3 · 120 registros</span>
+                <div class="paginacion-acciones">
+                    <a class="btn secundario" th:if="${paginaLecturas.hasPrevious()}"
+                       th:href="@{/cultivos/{id}/historico(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta}, pagina=${paginaLecturas.number - 1})}"
+                       rel="prev">Anterior</a>
+                    <span class="btn secundario deshabilitado" aria-disabled="true"
+                          th:unless="${paginaLecturas.hasPrevious()}">Anterior</span>
+                    <a class="btn secundario" th:if="${paginaLecturas.hasNext()}"
+                       th:href="@{/cultivos/{id}/historico(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta}, pagina=${paginaLecturas.number + 1})}"
+                       rel="next">Siguiente</a>
+                    <span class="btn secundario deshabilitado" aria-disabled="true"
+                          th:unless="${paginaLecturas.hasNext()}">Siguiente</span>
+                </div>
+            </nav>
         </section>
     </main>
 </div>
@@ -125,13 +147,16 @@
     /*<![CDATA[*/
     (function () {
         const datos = /*[[${puntos}]]*/ [];
+        const agregacionDiaria = /*[[${agregacionDiaria}]]*/ false;
         const css = getComputedStyle(document.documentElement);
         const v = (n) => css.getPropertyValue(n).trim();
         const colores = [v('--serie-1'), v('--serie-2'), v('--serie-3'), v('--serie-4')];
         const etiquetas = [...new Set(datos.map(p => p.fechaHora))].sort();
         const series = {};
+        const detalle = {};
         datos.forEach(p => {
             (series[p.variable] ||= {})[p.fechaHora] = p.valor;
+            (detalle[p.variable] ||= {})[p.fechaHora] = p;
         });
         const nombre = (s) => (s.charAt(0).toUpperCase() + s.slice(1)).replaceAll('_', ' ');
 
@@ -145,11 +170,12 @@
                 labels: etiquetas,
                 datasets: Object.entries(series).map(([variable, valores], i) => ({
                     label: nombre(variable),
+                    variableKey: variable,
                     data: etiquetas.map(e => valores[e] ?? null),
                     borderColor: colores[i % colores.length],
                     backgroundColor: colores[i % colores.length],
                     borderWidth: 2,
-                    pointRadius: 0,
+                    pointRadius: agregacionDiaria ? 2 : 0,
                     pointHoverRadius: 4,
                     tension: 0.25,
                     spanGaps: true
@@ -164,7 +190,22 @@
                     legend: { position: 'top', align: 'start', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', padding: 16 } },
                     tooltip: {
                         backgroundColor: v('--ahumado'), titleColor: v('--tinta-clara'), bodyColor: v('--tinta-clara'),
-                        padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true
+                        padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true,
+                        callbacks: {
+                            label: function (ctx) {
+                                const variable = ctx.dataset.variableKey;
+                                const fecha = etiquetas[ctx.dataIndex];
+                                const p = detalle[variable] ? detalle[variable][fecha] : null;
+                                const unidad = p && p.unidad ? ' ' + p.unidad : '';
+                                const valor = ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) : '—';
+                                if (agregacionDiaria && p && p.minimo != null && p.maximo != null) {
+                                    const cant = p.cantidad != null ? ' · ' + p.cantidad + ' lect.' : '';
+                                    return ctx.dataset.label + ': ' + valor + unidad
+                                        + ' (mín ' + p.minimo.toFixed(2) + ' – máx ' + p.maximo.toFixed(2) + cant + ')';
+                                }
+                                return ctx.dataset.label + ': ' + valor + unidad;
+                            }
+                        }
                     }
                 },
                 scales: {

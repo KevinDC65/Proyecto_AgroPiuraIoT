@@ -1404,3 +1404,82 @@ body.publico { min-height: 100svh; background: var(--crema); }
 @media (max-width: 480px) {
     .top-publico nav .btn.fantasma { display: none; }
 }
+
+/* ---------- D1: paginación, aviso de agregación diaria y utilidades de alertas ---------- */
+.paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.25rem 1rem;
+    border-top: 1px solid var(--linea-suave);
+}
+.paginacion-info {
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+}
+.paginacion-acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.btn.deshabilitado {
+    opacity: 0.45;
+    pointer-events: none;
+    cursor: default;
+}
+
+.aviso-agregacion {
+    margin: 0.75rem 1.25rem 0;
+    background: var(--arcilla-velo);
+    border-color: var(--arcilla-tinte);
+    color: var(--tinta-2);
+    font-size: var(--t-sm);
+}
+.aviso-agregacion strong {
+    color: var(--arcilla-osc);
+}
+
+.recomendacion {
+    margin-top: 0.4rem;
+    padding: 0.45rem 0.65rem;
+    border-left: 3px solid var(--arcilla);
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+    background: var(--arcilla-velo);
+    color: var(--tinta-2);
+    font-size: var(--t-sm);
+    line-height: 1.45;
+}
+.recomendacion strong {
+    color: var(--arcilla-osc);
+}
+
+.atencion-meta {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: var(--t-xs);
+    color: var(--tinta-suave);
+    line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+    .paginacion {
+        padding: 0.85rem 1rem 1rem;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .paginacion-info {
+        text-align: center;
+    }
+    .paginacion-acciones {
+        width: 100%;
+    }
+    .paginacion-acciones .btn {
+        flex: 1 1 0;
+        justify-content: center;
+    }
+    .aviso-agregacion {
+        margin: 0.75rem 1rem 0;
+    }
+}

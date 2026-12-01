@@ -7,6 +7,7 @@ import com.utp.AgroPiuraIoT.service.HistoricoService;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
-/** Histórico de lecturas por cultivo y rango de fechas (RF-08). */
+/** Histórico de lecturas por cultivo y rango de fechas, paginado y escalable (RF-08 / D1). */
 @Controller
 public class HistoricoController {
 
@@ -40,24 +41,39 @@ public class HistoricoController {
                 : "redirect:/cultivos/" + propios.get(0).getIdCultivo() + "/historico";
     }
 
+    /** Sobrecarga de compatibilidad (página 0) para pruebas unitarias D2/D3. */
+    public String vista(Integer idCultivo, LocalDate desde, LocalDate hasta, Model model) {
+        return vista(idCultivo, desde, hasta, 0, model);
+    }
+
     @GetMapping("/cultivos/{idCultivo:\\d+}/historico")
     @PreAuthorize("@permisos.puedeVer(#idCultivo, authentication)")
     public String vista(@PathVariable Integer idCultivo,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+                        @RequestParam(defaultValue = "0") int pagina,
                         Model model) {
         model.addAttribute("cultivo", cultivos.buscar(idCultivo));
-        // La vista reutiliza el filtro en los inputs y en el enlace de exportación.
+        // La vista reutiliza el filtro en los inputs, en la paginación y en las exportaciones.
         model.addAttribute("desde", desde);
         model.addAttribute("hasta", hasta);
+        model.addAttribute("diasAgregacionDiaria", historico.getDiasAgregacionDiaria());
+        int paginaNormalizada = Math.max(0, pagina);
         try {
-            HistoricoService.VistaHistorico vista = historico.cargarVista(idCultivo, desde, hasta);
+            HistoricoService.VistaHistorico vista = paginaNormalizada == 0
+                    ? historico.cargarVista(idCultivo, desde, hasta)
+                    : historico.cargarVista(idCultivo, desde, hasta, paginaNormalizada);
             model.addAttribute("puntos", vista.puntos());
             model.addAttribute("resumen", vista.resumen());
+            model.addAttribute("paginaLecturas",
+                    vista.paginaLecturas() != null ? vista.paginaLecturas() : Page.empty());
+            model.addAttribute("agregacionDiaria", vista.agregacionDiaria());
         } catch (ReglaNegocioException e) {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("puntos", List.of());
             model.addAttribute("resumen", List.of());
+            model.addAttribute("paginaLecturas", Page.empty());
+            model.addAttribute("agregacionDiaria", false);
         }
         return "historico/lista";
     }
