@@ -4,17 +4,20 @@ import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.utp.AgroPiuraIoT.exception.RecursoNoEncontradoException;
+import com.utp.AgroPiuraIoT.exception.ReglaNegocioException;
 import com.utp.AgroPiuraIoT.model.RangoFisico;
 import com.utp.AgroPiuraIoT.model.entity.Alerta;
 import com.utp.AgroPiuraIoT.model.entity.Lectura;
 import com.utp.AgroPiuraIoT.model.entity.NotificacionUsuario;
 import com.utp.AgroPiuraIoT.model.entity.Umbral;
+import com.utp.AgroPiuraIoT.model.entity.Usuario;
 import com.utp.AgroPiuraIoT.model.entity.UsuarioCultivo;
 import com.utp.AgroPiuraIoT.repository.AlertaRepository;
 import com.utp.AgroPiuraIoT.repository.CultivoRepository;
 import com.utp.AgroPiuraIoT.repository.NotificacionUsuarioRepository;
 import com.utp.AgroPiuraIoT.repository.UmbralRepository;
 import com.utp.AgroPiuraIoT.repository.UsuarioCultivoRepository;
+import com.utp.AgroPiuraIoT.repository.UsuarioRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -23,14 +26,19 @@ import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Motor de alertas por episodio y severidad (RF-05, B1): al llegar una lectura, la
- * compara contra el umbral configurado para la variable del sensor:
+ * Motor de alertas por episodio y severidad (RF-05, B1, B2, A3): al llegar una lectura, la
+ * compara contra todos los umbrales configurados para la variable del sensor (incluidos nodos
+ * compartidos N:M entre cultivos):
  * <ul>
+ *   <li>Descarta valores físicamente imposibles ({@link RangoFisico}) antes de abrir alertas.</li>
+ *   <li>Ignora lecturas atrasadas respecto a episodios posteriores (ya cerrados o abiertos más
+ *       recientes) para no reabrir incidentes pasados ni cerrar episodios actuales (A3).</li>
  *   <li>Si está fuera de rango y ya existe un episodio abierto para el mismo umbral y
  *       dirección (por debajo/por encima), actualiza el episodio (valor extremo, cantidad
  *       de lecturas y severidad) sin duplicar alertas ni notificaciones.</li>
@@ -38,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Calcula la severidad ({@code leve}, {@code moderada}, {@code critica}) según la
  *       desviación respecto al ancho del rango y escala de nivel si el episodio supera la
  *       duración configurada.</li>
+ *   <li>Registra atención con responsable, fecha, comentario opcional y auditoría (B2).</li>
  * </ul>
  * <p>
  * Los umbrales por dispositivo se resuelven con un cache de <strong>Guava</strong>
@@ -46,12 +55,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AlertasService {
 
+    public static final String ACCION_ALERTA_ATENDIDA = "ALERTA_ATENDIDA";
+    public static final String ENTIDAD_ALERTA = "alerta";
+    public static final int MAX_COMENTARIO = 500;
+
     private static final Logger log = LoggerFactory.getLogger(AlertasService.class);
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
     private final AlertaRepository alertas;
     private final NotificacionUsuarioRepository notificaciones;
     private final UsuarioCultivoRepository accesos;
+    private final UsuarioRepository usuarios;
+    private final AuditoriaService auditoria;
 
     private final BigDecimal porcentajeModerada;
     private final BigDecimal porcentajeCritica;
@@ -60,18 +75,23 @@ public class AlertasService {
     /** Cache de umbrales por id de dispositivo: consulta cara que apenas cambia. */
     private final LoadingCache<Integer, List<Umbral>> umbralesPorDispositivo;
 
+    @Autowired
     public AlertasService(
             AlertaRepository alertas,
             UmbralRepository umbrales,
             CultivoRepository cultivos,
             NotificacionUsuarioRepository notificaciones,
             UsuarioCultivoRepository accesos,
+            UsuarioRepository usuarios,
+            AuditoriaService auditoria,
             @Value("${agro.alertas.severidad.porcentaje-moderada:10}") BigDecimal porcentajeModerada,
             @Value("${agro.alertas.severidad.porcentaje-critica:25}") BigDecimal porcentajeCritica,
             @Value("${agro.alertas.severidad.minutos-escalamiento:60}") long minutosEscalamiento) {
         this.alertas = alertas;
         this.notificaciones = notificaciones;
         this.accesos = accesos;
+        this.usuarios = usuarios;
+        this.auditoria = auditoria;
         this.porcentajeModerada = porcentajeModerada;
         this.porcentajeCritica = porcentajeCritica;
         this.minutosEscalamiento = minutosEscalamiento;
@@ -84,11 +104,26 @@ public class AlertasService {
                                 .toList()));
     }
 
+    public AlertasService(
+            AlertaRepository alertas,
+            UmbralRepository umbrales,
+            CultivoRepository cultivos,
+            NotificacionUsuarioRepository notificaciones,
+            UsuarioCultivoRepository accesos,
+            BigDecimal porcentajeModerada,
+            BigDecimal porcentajeCritica,
+            long minutosEscalamiento) {
+        this(alertas, umbrales, cultivos, notificaciones, accesos, null, null,
+                porcentajeModerada, porcentajeCritica, minutosEscalamiento);
+    }
+
     /**
      * Punto único de evaluación de lecturas (simulador y API de telemetría).
+     * Evalúa todos los umbrales coincidentes del nodo (incluidos nodos compartidos N:M).
      *
-     * @return el episodio abierto o actualizado si la lectura está fuera de rango,
-     *         o vacío si no hay umbral o la lectura volvió dentro de rango.
+     * @return el primer episodio abierto o actualizado si la lectura está fuera de rango,
+     *         o vacío si el valor es físicamente imposible, es una lectura atrasada,
+     *         no hay umbral o la lectura volvió dentro de rango.
      */
     @Transactional
     public Optional<Alerta> evaluar(Lectura lectura) {
@@ -98,6 +133,15 @@ public class AlertasService {
                 || lectura.getValor() == null) {
             return Optional.empty();
         }
+
+        // Guardia defensiva (B3): un valor físicamente imposible nunca abre alerta agronómica.
+        String nombreTipo = lectura.getSensor().getTipoSensor().getNombreTipo();
+        if (!RangoFisico.esPosible(nombreTipo, lectura.getValor())) {
+            log.warn("Lectura {} descartada por rango físico en motor de alertas: {}={} fuera de límites",
+                    lectura.getIdLectura(), nombreTipo, lectura.getValor());
+            return Optional.empty();
+        }
+
         Integer idDispositivo = lectura.getSensor().getDispositivo().getIdDispositivo();
         Integer idTipoSensor = lectura.getSensor().getTipoSensor().getIdTipoSensor();
 
@@ -109,20 +153,40 @@ public class AlertasService {
                     + idDispositivo, e);
         }
 
-        Optional<Umbral> encontrado = umbralesDispositivo.stream()
-                .filter(u -> u.getTipoSensor().getIdTipoSensor().equals(idTipoSensor))
-                .findFirst();
+        List<Umbral> coincidentes = umbralesDispositivo.stream()
+                .filter(u -> u.getTipoSensor() != null
+                        && idTipoSensor.equals(u.getTipoSensor().getIdTipoSensor()))
+                .toList();
 
-        if (encontrado.isEmpty()) {
+        if (coincidentes.isEmpty()) {
             return Optional.empty();
         }
 
-        Umbral umbral = encontrado.get();
         LocalDateTime fechaLectura = lectura.getFechaHora() != null
                 ? lectura.getFechaHora()
                 : LocalDateTime.now();
+
+        Optional<Alerta> primeraGenerada = Optional.empty();
+        for (Umbral umbral : coincidentes) {
+            Optional<Alerta> resultado = evaluarParaUmbral(lectura, umbral, fechaLectura);
+            if (primeraGenerada.isEmpty() && resultado.isPresent()) {
+                primeraGenerada = resultado;
+            }
+        }
+        return primeraGenerada;
+    }
+
+    private Optional<Alerta> evaluarParaUmbral(Lectura lectura, Umbral umbral, LocalDateTime fechaLectura) {
         List<Alerta> abiertas = alertas.findByUmbralIdUmbralAndEstado(
                 umbral.getIdUmbral(), Alerta.ESTADO_ABIERTA);
+
+        // Protección contra lecturas atrasadas (A3): no alterar estado si ya existe un episodio
+        // abierto posterior o un episodio cerrado después de la fecha de esta lectura.
+        if (esLecturaAtrasada(umbral, abiertas, fechaLectura)) {
+            log.debug("Lectura atrasada ({}) ignorada para transición de estado en umbral {}",
+                    fechaLectura, umbral.getIdUmbral());
+            return Optional.empty();
+        }
 
         if (!lectura.estaFueraDeRango(umbral)) {
             cerrarEpisodios(abiertas, fechaLectura);
@@ -168,6 +232,27 @@ public class AlertasService {
         return Optional.of(nueva);
     }
 
+    private boolean esLecturaAtrasada(Umbral umbral, List<Alerta> abiertas, LocalDateTime fechaLectura) {
+        for (Alerta abierta : abiertas) {
+            if (abierta.getFechaAlerta() != null && abierta.getFechaAlerta().isAfter(fechaLectura)) {
+                return true;
+            }
+        }
+        List<Alerta> cerradas = alertas.findByUmbralIdUmbralAndEstado(
+                umbral.getIdUmbral(), Alerta.ESTADO_CERRADA);
+        for (Alerta cerrada : cerradas) {
+            if (cerrada.getFechaCierre() != null && cerrada.getFechaCierre().isAfter(fechaLectura)) {
+                return true;
+            }
+            if (cerrada.getFechaCierre() == null
+                    && cerrada.getFechaAlerta() != null
+                    && cerrada.getFechaAlerta().isAfter(fechaLectura)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Invalida el cache de umbrales cuando se actualiza la configuración. */
     public void invalidarCacheUmbrales(Integer idDispositivo) {
         if (idDispositivo != null) {
@@ -193,16 +278,45 @@ public class AlertasService {
         return alertas.contarAbiertasPorUsuario(correo);
     }
 
+    /** Sobrecarga mantenida por compatibilidad con pruebas existentes. */
     @Transactional
     public void marcarAtendida(Integer idAlerta) {
+        marcarAtendida(idAlerta, null, null);
+    }
+
+    /**
+     * Marca una alerta como atendida registrando responsable, fecha y comentario
+     * opcional (máx. 500 caracteres), y registra el evento {@code ALERTA_ATENDIDA}
+     * en la tabla de auditoría (B2).
+     */
+    @Transactional
+    public void marcarAtendida(Integer idAlerta, String correoUsuario, String comentario) {
+        String comentarioLimpio = (comentario == null || comentario.isBlank()) ? null : comentario.trim();
+        if (comentarioLimpio != null && comentarioLimpio.length() > MAX_COMENTARIO) {
+            throw new ReglaNegocioException(
+                    "El comentario no puede superar los " + MAX_COMENTARIO + " caracteres");
+        }
         Alerta alerta = alertas.findById(idAlerta)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Alerta", idAlerta));
         if (alerta.isAtendida()) {
             return; // idempotente
         }
-        alerta.marcarAtendida();
+        Usuario responsable = null;
+        if (usuarios != null && correoUsuario != null && !correoUsuario.isBlank()) {
+            responsable = usuarios.findByCorreo(correoUsuario.trim().toLowerCase()).orElse(null);
+        }
+        alerta.marcarAtendida(responsable, LocalDateTime.now(), comentarioLimpio);
         alertas.save(alerta);
-        log.info("Alerta {} marcada como atendida", idAlerta);
+
+        if (auditoria != null) {
+            String detalle = comentarioLimpio != null
+                    ? "Alerta #" + idAlerta + " atendida: " + comentarioLimpio
+                    : "Alerta #" + idAlerta + " marcada como atendida";
+            auditoria.registrarPorCorreo(correoUsuario, ACCION_ALERTA_ATENDIDA, ENTIDAD_ALERTA,
+                    idAlerta, detalle);
+        }
+        log.info("Alerta {} marcada como atendida por {}", idAlerta,
+                correoUsuario != null ? correoUsuario : "sistema");
     }
 
     /** Notificaciones no leídas del usuario indicado (por correo). */

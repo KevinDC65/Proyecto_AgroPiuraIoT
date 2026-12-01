@@ -30,8 +30,9 @@
                             <span>Tipo de cultivo</span>
                             <input type="text" th:field="*{tipoCultivo}" maxlength="100" required placeholder="Mango, limón, arroz, banano…" list="tipos-cultivo" autocomplete="off">
                             <datalist id="tipos-cultivo">
-                                <option value="Mango"></option><option value="Limón"></option><option value="Arroz"></option>
-                                <option value="Banano"></option><option value="Uva"></option><option value="Algodón"></option>
+                                <option value="Mango"></option><option value="Limón"></option><option value="Banano"></option>
+                                <option value="Arroz"></option><option value="Papa"></option><option value="Uva"></option>
+                                <option value="Algodón"></option>
                             </datalist>
                             <span class="error" th:if="${#fields.hasErrors('tipoCultivo')}" th:errors="*{tipoCultivo}"></span>
                         </label>
@@ -58,6 +59,15 @@
                             <span class="error" th:if="${#fields.hasErrors('longitud')}" th:errors="*{longitud}"></span>
                         </label>
                     </div>
+                    <label class="campo" th:if="${cultivoId == null}"
+                           style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;">
+                        <input type="checkbox" name="aplicarPlantilla" value="true" checked
+                               style="width:auto;min-height:auto;margin-top:0.2rem;">
+                        <span>
+                            <strong>Aplicar plantilla de umbrales recomendada</strong>
+                            <small style="display:block;font-weight:400;">Precarga rangos de referencia (MIDAGRI/FAO) para mango, limón, banano, arroz o papa. Podrás ajustarlos después.</small>
+                        </span>
+                    </label>
                     <div class="form-acciones">
                         <button class="btn primario" type="submit" th:text="${cultivoId} == null ? 'Registrar cultivo' : 'Guardar cambios'">Registrar cultivo</button>
                         <a class="btn fantasma" th:href="${cultivoId} == null ? @{/cultivos} : @{/cultivos/{id}(id=${cultivoId})}">Cancelar</a>

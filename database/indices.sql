@@ -49,6 +49,13 @@ CREATE INDEX IF NOT EXISTS idx_alertas_lectura
 CREATE INDEX IF NOT EXISTS idx_alertas_fecha
     ON alertas (fecha_alerta DESC);
 
+CREATE INDEX IF NOT EXISTS idx_alertas_usuario_atencion
+    ON alertas (id_usuario_atencion);
+
+-- Plantillas de umbrales (B2): consulta por tipo de cultivo.
+CREATE INDEX IF NOT EXISTS idx_plantilla_umbral_tipo
+    ON plantilla_umbral (tipo_cultivo);
+
 -- Notificaciones: contador de no leídas del usuario (se consulta en cada página).
 CREATE INDEX IF NOT EXISTS idx_notificacion_usuario_no_leidas
     ON notificacion_usuario (id_usuario)

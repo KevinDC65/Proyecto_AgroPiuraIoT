@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,12 +47,15 @@ public class CultivoService {
     private final AlertasService alertas;
     private final NodoTokenService tokens;
     private final AuditoriaService auditoria;
+    private final PlantillaUmbralService plantillas;
 
+    @Autowired
     public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
                           UsuarioRepository usuarios, UsuarioCultivoRepository accesos,
                           RolRepository roles, SensorRepository sensores,
                           TipoSensorRepository tipos, AlertasService alertas,
-                          NodoTokenService tokens, AuditoriaService auditoria) {
+                          NodoTokenService tokens, AuditoriaService auditoria,
+                          PlantillaUmbralService plantillas) {
         this.cultivos = cultivos;
         this.dispositivos = dispositivos;
         this.usuarios = usuarios;
@@ -62,6 +66,23 @@ public class CultivoService {
         this.alertas = alertas;
         this.tokens = tokens;
         this.auditoria = auditoria;
+        this.plantillas = plantillas;
+    }
+
+    public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
+                          UsuarioRepository usuarios, UsuarioCultivoRepository accesos,
+                          RolRepository roles, SensorRepository sensores,
+                          TipoSensorRepository tipos, AlertasService alertas,
+                          NodoTokenService tokens, AuditoriaService auditoria) {
+        this(cultivos, dispositivos, usuarios, accesos, roles, sensores, tipos,
+                alertas, tokens, auditoria, null);
+    }
+
+    /** Resultado de crear un cultivo con aplicación opcional de plantilla de umbrales (B2). */
+    public record ResultadoCreacion(Cultivo cultivo, int umbralesAplicados, String fuente) {
+        public ResultadoCreacion(Cultivo cultivo, int umbralesAplicados) {
+            this(cultivo, umbralesAplicados, null);
+        }
     }
 
     /**
@@ -112,6 +133,16 @@ public class CultivoService {
      */
     @Transactional
     public Cultivo crear(CultivoForm form, String correoCreador) {
+        return crear(form, correoCreador, false).cultivo();
+    }
+
+    /**
+     * Crea el cultivo, deja al creador como administrador, audita la creación y,
+     * si se solicitó, aplica la plantilla de umbrales recomendada para su tipo (B2).
+     */
+    @Transactional
+    public ResultadoCreacion crear(CultivoForm form, String correoCreador,
+                                   boolean aplicarPlantilla) {
         Usuario creador = usuarios.findByCorreo(correoCreador)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario", correoCreador));
         Rol administrador = roles.findByNombreRolIgnoreCase(AccesoService.ROL_ADMINISTRADOR)
@@ -129,8 +160,18 @@ public class CultivoService {
                 AuditoriaService.ENTIDAD_CULTIVO,
                 cultivo.getIdCultivo(),
                 "Cultivo '" + cultivo.getNombre() + "' creado");
-        log.info("Cultivo {} creado por {}", cultivo.getIdCultivo(), correoCreador);
-        return cultivo;
+
+        int umbralesAplicados = 0;
+        String fuente = null;
+        if (aplicarPlantilla && plantillas != null) {
+            umbralesAplicados = plantillas.aplicar(cultivo, correoCreador);
+            if (umbralesAplicados > 0) {
+                fuente = plantillas.resumirFuentes(plantillas.para(cultivo.getTipoCultivo()));
+            }
+        }
+        log.info("Cultivo {} creado por {} (umbrales de plantilla: {})",
+                cultivo.getIdCultivo(), correoCreador, umbralesAplicados);
+        return new ResultadoCreacion(cultivo, umbralesAplicados, fuente);
     }
 
     @Transactional

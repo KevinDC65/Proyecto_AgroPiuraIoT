@@ -65,3 +65,4 @@ evidencia/
 # Solo se versiona application.properties.example. El wrapper de Maven
 # (.mvn/wrapper/maven-wrapper.properties) ya está versionado y no se ve afectado.
 *.properties
+!src/main/resources/recomendaciones.properties
