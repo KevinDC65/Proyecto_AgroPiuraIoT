@@ -9,12 +9,16 @@ import com.utp.AgroPiuraIoT.model.entity.DispositivoIoT;
 import com.utp.AgroPiuraIoT.model.entity.Lectura;
 import com.utp.AgroPiuraIoT.model.entity.Sensor;
 import com.utp.AgroPiuraIoT.model.entity.TipoSensor;
+import com.utp.AgroPiuraIoT.repository.AlertaNodoRepository;
+import com.utp.AgroPiuraIoT.repository.AlertaRepository;
 import com.utp.AgroPiuraIoT.repository.LecturaRepository;
 import com.utp.AgroPiuraIoT.repository.NotificacionUsuarioRepository;
 import com.utp.AgroPiuraIoT.repository.SensorRepository;
 import com.utp.AgroPiuraIoT.repository.TipoSensorRepository;
 import com.utp.AgroPiuraIoT.service.AlertasService;
 import com.utp.AgroPiuraIoT.service.CultivoService;
+import com.utp.AgroPiuraIoT.service.NodoService;
+import com.utp.AgroPiuraIoT.service.RecomendacionService;
 import com.utp.AgroPiuraIoT.service.UmbralService;
 import com.utp.AgroPiuraIoT.service.UsuarioService;
 import java.math.BigDecimal;
@@ -23,7 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,8 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * B3 · Validación agronómica: cinco escenarios con datos fijos (sequía, exceso
@@ -77,6 +80,19 @@ class ValidacionAgronomicaTest {
     @Autowired
     private NotificacionUsuarioRepository notificaciones;
 
+    @Autowired
+    private AlertaRepository alertasRepo;
+
+    @Autowired
+    private AlertaNodoRepository alertasNodoRepo;
+
+    @Autowired
+    private NodoService nodoService;
+
+    @Autowired
+    private RecomendacionService recomendaciones;
+
+    private Integer idCultivo;
     private DispositivoIoT nodo;
 
     /**
@@ -91,12 +107,12 @@ class ValidacionAgronomicaTest {
         Cultivo cultivo = cultivos.crear(new CultivoForm(
                 "Mango Kent - Lote B3", "mango", "Tambogrande, Piura",
                 new BigDecimal("2.50"), null, null), CORREO);
-        Integer id = cultivo.getIdCultivo();
-        umbral(id, "temperatura_ambiente", "16", "32");
-        umbral(id, "humedad_ambiente", "65", "100");
-        umbral(id, "ph_suelo", "5.5", "7.5");
-        umbral(id, "humedad_suelo", "30", "70");
-        nodo = cultivos.registrarDispositivo(id);
+        this.idCultivo = cultivo.getIdCultivo();
+        umbral(idCultivo, "temperatura_ambiente", "16", "32");
+        umbral(idCultivo, "humedad_ambiente", "65", "100");
+        umbral(idCultivo, "ph_suelo", "5.5", "7.5");
+        umbral(idCultivo, "humedad_suelo", "30", "70");
+        nodo = cultivos.registrarDispositivo(idCultivo);
     }
 
     // ------------------------------------------------------------------
@@ -165,16 +181,12 @@ class ValidacionAgronomicaTest {
     // ------------------------------------------------------------------
 
     @Test
-    @Disabled("Falla hoy: el motor trata un valor imposible como alerta agronómica. "
-            + "Se activa cuando B1 (#2) aplique los rangos físicos de A1 (#1)")
     @DisplayName("Escenario 4 · Sensor dañado: un valor imposible no genera alerta agronómica")
     void sensorDanadoNoGeneraAlertaAgronomica() {
         // pH fuera de la escala 0-14 y temperatura imposible en Piura.
         List<Optional<Alerta>> ph = enviarSerie("ph_suelo", "20.00");
         List<Optional<Alerta>> temperatura = enviarSerie("temperatura_ambiente", "-50");
 
-        // Esperado: la lectura se rechaza (o se marca como falla de sensor) y no
-        // se avisa al agricultor que su suelo es alcalino ni que hay helada.
         sinAlertaEn(ph, 0);
         sinAlertaEn(temperatura, 0);
     }
@@ -184,14 +196,23 @@ class ValidacionAgronomicaTest {
     // ------------------------------------------------------------------
 
     @Test
-    @Disabled("Pendiente A2 (#6): estado de nodos por última comunicación")
     @DisplayName("Escenario 5 · Nodo caído: sin lecturas por más del intervalo, el nodo queda sin comunicación")
     void nodoCaidoSeDetectaPorFaltaDeLecturas() {
-        enviarSerie("temperatura_ambiente", "28", "29", "29");
-        // Esperado con A2: si pasan más de N intervalos sin lecturas desde
-        // INICIO + 2 h, el nodo aparece como "sin comunicación" y se avisa al
-        // administrador. Ninguna lectura previa genera alerta agronómica.
-        fail("Completar con la API de estado de nodos de A2");
+        List<Optional<Alerta>> lecturasNormales = enviarSerie("temperatura_ambiente", "28", "29", "29");
+        sinAlertaEn(lecturasNormales, 0, 1, 2);
+
+        LocalDateTime ultimaConexion = INICIO.plusHours(2);
+        nodoService.registrarConexion(nodo, ultimaConexion);
+        assertEquals(DispositivoIoT.CONEXION_EN_LINEA,
+                nodoService.estadoConexionDe(nodo, ultimaConexion.plusMinutes(10)));
+
+        LocalDateTime trasDesconexion = ultimaConexion.plusHours(nodoService.getHorasAlertaSinConexion() + 1);
+        assertEquals(DispositivoIoT.CONEXION_SIN_CONEXION,
+                nodoService.estadoConexionDe(nodo, trasDesconexion));
+        int generadas = nodoService.verificarNodosSinConexion(trasDesconexion);
+        assertTrue(generadas >= 1, "Debe abrir al menos una alerta de nodo sin conexión");
+        assertTrue(alertasNodoRepo.existsByDispositivoIdDispositivoAndCultivoIdCultivoAndEstado(
+                nodo.getIdDispositivo(), idCultivo, "abierta"));
     }
 
     // ------------------------------------------------------------------
@@ -199,34 +220,73 @@ class ValidacionAgronomicaTest {
     // ------------------------------------------------------------------
 
     @Test
-    @Disabled("Pendiente B1 (#2): alertas por episodio")
     @DisplayName("Episodios: la ola de calor abre un solo episodio y se cierra al volver al rango")
     void olaDeCalorAbreUnSoloEpisodioYSeCierraAlVolverAlRango() {
-        enviarSerie("temperatura_ambiente", "28", "31", "33", "36", "38", "34", "30", "27");
-        // Esperado: 1 episodio abierto en la lectura 33 °C (INICIO + 2 h), con
-        // 4 lecturas fuera de rango y cerrado en la lectura 30 °C (INICIO + 6 h).
-        // Una sola notificación por usuario para todo el episodio.
-        fail("Completar con la API de episodios de B1");
+        List<Optional<Alerta>> resultado = enviarSerie("temperatura_ambiente",
+                "28", "31", "33", "36", "38", "34", "30", "27");
+
+        sinAlertaEn(resultado, 0, 1, 6, 7);
+        conAlertaEn(resultado, 2, 3, 4, 5);
+
+        Integer idEpisodio = resultado.get(2).orElseThrow().getIdAlerta();
+        assertEquals(idEpisodio, resultado.get(3).orElseThrow().getIdAlerta());
+        assertEquals(idEpisodio, resultado.get(4).orElseThrow().getIdAlerta());
+        assertEquals(idEpisodio, resultado.get(5).orElseThrow().getIdAlerta());
+
+        Alerta episodio = alertasRepo.findById(idEpisodio).orElseThrow();
+        assertEquals(Alerta.ESTADO_CERRADA, episodio.getEstado());
+        assertEquals(4, episodio.getCantidadLecturas());
+        assertEquals(0, new BigDecimal("38").compareTo(episodio.getValorExtremo()));
+        assertEquals(INICIO.plusHours(6), episodio.getFechaCierre());
+        assertEquals(1, notificaciones.findByAlertaIdAlerta(idEpisodio).size(),
+                "Solo debe enviarse una notificación al administrador en todo el episodio");
     }
 
     @Test
-    @Disabled("Pendiente B1 (#2): severidad por distancia al umbral")
     @DisplayName("Severidad: crece con la distancia al umbral")
     void severidadCreceConLaDistanciaAlUmbral() {
-        enviarSerie("humedad_suelo", "28", "22", "12");
-        // Esperado (rango 30-70, ancho 40): 28 % (5 % del ancho) → leve,
-        // 22 % (20 %) → moderada, 12 % (45 %) → crítica. Ver docs/13, sección 3.
-        fail("Completar con la API de severidad de B1");
+        // Rango 30-70 (ancho 40): lecturas cada 10 min (< 60 min de escalamiento por duración)
+        // para medir severidad pura por desviación: 28 % (5 %) -> leve, 22 % (20 %) -> moderada, 12 % (45 %) -> crítica.
+        Sensor sensor = sensores.findByDispositivoIdDispositivoAndTipoSensorNombreTipoIgnoreCase(
+                nodo.getIdDispositivo(), "humedad_suelo").orElseThrow();
+
+        Alerta paso1 = evaluarConFecha(sensor, "28", INICIO);
+        assertEquals(Alerta.SEVERIDAD_LEVE, paso1.getSeveridad());
+
+        Alerta paso2 = evaluarConFecha(sensor, "22", INICIO.plusMinutes(10));
+        assertEquals(Alerta.SEVERIDAD_MODERADA, paso2.getSeveridad());
+
+        Alerta paso3 = evaluarConFecha(sensor, "12", INICIO.plusMinutes(20));
+        assertEquals(Alerta.SEVERIDAD_CRITICA, paso3.getSeveridad());
     }
 
     @Test
-    @Disabled("Pendiente B2 (#7): recomendaciones por variable y dirección")
     @DisplayName("Recomendaciones: sequía recomienda regar y exceso de riego suspenderlo")
     void cadaAlertaTieneLaRecomendacionDeSuVariableYDireccion() {
-        // Esperado: humedad_suelo.baja → regar; humedad_suelo.alta → suspender
-        // riego y revisar drenaje; temperatura_ambiente.alta → riego en horas
-        // frescas y sombreo; ph_suelo.bajo/alto → análisis de suelo y enmienda.
-        fail("Completar con RecomendacionService de B2");
+        Alerta sequia = enviarSerie("humedad_suelo", "22").get(0).orElseThrow();
+        String recSequia = recomendaciones.para(sequia);
+        assertNotNull(recSequia);
+        assertTrue(recSequia.toLowerCase().contains("regar"), recSequia);
+
+        Alerta exceso = enviarSerie("humedad_suelo", "85").get(0).orElseThrow();
+        String recExceso = recomendaciones.para(exceso);
+        assertTrue(recExceso.toLowerCase().contains("suspender")
+                || recExceso.toLowerCase().contains("drenaje"), recExceso);
+
+        Alerta calor = enviarSerie("temperatura_ambiente", "37").get(0).orElseThrow();
+        String recCalor = recomendaciones.para(calor);
+        assertTrue(recCalor.toLowerCase().contains("frescas")
+                || recCalor.toLowerCase().contains("sombreo"), recCalor);
+
+        Alerta phAcido = enviarSerie("ph_suelo", "4.8").get(0).orElseThrow();
+        String recPh = recomendaciones.para(phAcido);
+        assertTrue(recPh.toLowerCase().contains("suelo"), recPh);
+    }
+
+    private Alerta evaluarConFecha(Sensor sensor, String valor, LocalDateTime fecha) {
+        Lectura lectura = sensor.registrarLectura(new BigDecimal(valor));
+        lectura.setFechaHora(fecha);
+        return alertas.evaluar(lecturas.save(lectura)).orElseThrow();
     }
 
     // ------------------------------------------------------------------

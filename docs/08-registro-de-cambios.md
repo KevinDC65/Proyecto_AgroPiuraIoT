@@ -6,6 +6,16 @@ el estado actual sin leer todo el código.
 
 ---
 
+## 01/12/2026 · Cierre total de los 15 issues (v1.0.0): B2, D1, A3 y B3 completados
+
+Se completaron e integraron los 4 issues que restaban parcialmente abiertos, alcanzando el **100 % (15/15)** del plan de sprints:
+
+- **B2 · Plantillas de umbrales, recomendaciones y atención con responsable:** tabla `plantilla_umbral` y columnas `id_usuario_atencion`, `fecha_atencion` y `comentario` en `alertas` (`database/migraciones/2026-12-01_B2_plantillas_y_atencion_alertas.sql`, `esquema.sql` con 16 tablas, `indices.sql`); siembra idempotente desde `plantillas-umbral.csv` (15 rangos MIDAGRI/FAO para mango, limón, banano, arroz y papa); checkbox opcional al crear cultivo; catálogo externo `recomendaciones.properties` + aviso de lluvia vía `OpenWeatherCliente` (`/forecast` con timeouts HTTP); atención de alertas con responsable/fecha/comentario auditada en `AuditoriaService` e integrada en el cálculo de tiempo medio de `DashboardService`.
+- **D1 · Histórico escalable, paginación y validación Piura:** paginación de 50 filas en histórico (`/cultivos/{id}/historico`) y alertas (`/alertas`) conservando filtros; agregación diaria nativa en PostgreSQL (`date_trunc('day', fecha_hora)`) cuando el rango supera 14 días configurables; `ValidadorCoordenadasPiura` conectado en `CultivoService` y `CultivoController` (límites `agro.cultivo.piura.*`).
+- **A3 · Robustez y documentación IoT:** protección contra lecturas atrasadas en `AlertasService` (no reabren episodios cerrados ni alteran episodios posteriores) + soporte N:M para nodos compartidos; script de carga multi-hilo `iot/prueba_carga_nodos.py` (10 nodos × 1 hora con métricas p50/p95/p99 y reporte); mejoras en `esp32_agropiura.ino` (`http.setTimeout(8000)` y formato `ap_<idNodo>_<secreto>`), simuladores con `--con-fecha` / `--repetir-ultimo`, diagrama ASCII de pines ESP32 en `iot/README.md` y documentación final en `docs/12-api-de-lecturas.md`.
+- **B3 · Validación agronómica:** guardia defensiva `RangoFisico` en `AlertasService`, activación de las 5 pruebas que estaban `@Disabled` en `ValidacionAgronomicaTest` (**9/9 activas, 0 `@Disabled` en todo el repositorio**) y actualización final de `docs/13-reglas-agronomicas.md`.
+- **Pruebas:** suite total ampliada a **30 clases / 230 pruebas activas (0 `@Disabled`)**; las **71 pruebas unitarias sin BD** pasan en verde (`BUILD SUCCESS`).
+
 ## 01/12/2026 · Integración de cierre v1.0.0: E1, E2, C2, C3, D2, D3 y E3
 
 Se completaron e integraron en `main` los 7 issues pendientes de los frentes C, D y E:

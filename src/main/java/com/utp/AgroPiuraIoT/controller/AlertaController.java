@@ -9,6 +9,7 @@ import com.utp.AgroPiuraIoT.service.RecomendacionService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -34,9 +35,16 @@ public class AlertaController {
         this.recomendaciones = recomendaciones;
     }
 
-    @GetMapping("/alertas")
+    /** Sobrecarga de compatibilidad para pruebas unitarias (página 0). */
     public String lista(Authentication auth, Model model) {
-        List<Alerta> lista = alertas.listarPara(auth.getName());
+        return lista(0, auth, model);
+    }
+
+    @GetMapping("/alertas")
+    public String lista(@RequestParam(defaultValue = "0") int pagina,
+                        Authentication auth, Model model) {
+        Page<Alerta> paginaAlertas = alertas.listarParaPaginado(auth.getName(), pagina);
+        List<Alerta> lista = paginaAlertas.getContent();
         List<NotificacionUsuario> notificaciones = alertas.notificacionesDe(auth.getName());
 
         Map<Integer, String> recomendacionesPorAlerta = new LinkedHashMap<>();
@@ -52,6 +60,7 @@ public class AlertaController {
         }
 
         model.addAttribute("alertas", lista);
+        model.addAttribute("paginaAlertas", paginaAlertas);
         model.addAttribute("notificaciones", notificaciones);
         model.addAttribute("recomendaciones", recomendacionesPorAlerta);
         model.addAttribute("alertasNodos", nodos.listarAlertasNodoPara(auth.getName()));

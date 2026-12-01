@@ -250,38 +250,41 @@ public class DashboardService {
     }
 
     /**
-     * Calcula el tiempo medio de cierre (en minutos, escala 1 decimal) de los episodios
-     * cerrados usando la diferencia entre {@code fechaAlerta} y {@code fechaCierre}.
-     * <p>
-     * Nota de evolución (B2): actualmente se calcula con {@code fechaCierre} porque
-     * {@code fecha_atencion} se incorporará al integrarse B2; cuando esté disponible,
-     * podrá extenderse para reportar también el tiempo medio hasta la atención por el operador.
+     * Calcula el tiempo medio de atención/cierre (en minutos, escala 1 decimal) de los episodios
+     * resueltos: prioriza {@code fechaAtencion} (B2) si fue registrada y, en su ausencia, usa
+     * {@code fechaCierre} para episodios cerrados automáticamente.
      *
-     * @return tiempo medio en minutos o {@code null} si no hay episodios cerrados válidos
+     * @return tiempo medio en minutos o {@code null} si no hay episodios con marca de atención/cierre válida
      */
     public static BigDecimal calcularTiempoMedioCierreMinutos(Collection<Alerta> episodios) {
         if (episodios == null || episodios.isEmpty()) {
             return null;
         }
         long totalSegundos = 0L;
-        long cerradasValidas = 0L;
+        long resueltasValidas = 0L;
         for (Alerta alerta : episodios) {
-            if (alerta == null || !Alerta.ESTADO_CERRADA.equalsIgnoreCase(alerta.getEstado())
-                    || alerta.getFechaAlerta() == null || alerta.getFechaCierre() == null) {
+            if (alerta == null || alerta.getFechaAlerta() == null) {
                 continue;
             }
-            long segundos = Duration.between(alerta.getFechaAlerta(), alerta.getFechaCierre()).getSeconds();
+            LocalDateTime fin = alerta.getFechaAtencion() != null
+                    ? alerta.getFechaAtencion()
+                    : (Alerta.ESTADO_CERRADA.equalsIgnoreCase(alerta.getEstado())
+                            ? alerta.getFechaCierre() : null);
+            if (fin == null) {
+                continue;
+            }
+            long segundos = Duration.between(alerta.getFechaAlerta(), fin).getSeconds();
             if (segundos < 0L) {
                 continue;
             }
             totalSegundos += segundos;
-            cerradasValidas++;
+            resueltasValidas++;
         }
-        if (cerradasValidas == 0L) {
+        if (resueltasValidas == 0L) {
             return null;
         }
         return BigDecimal.valueOf(totalSegundos)
-                .divide(BigDecimal.valueOf(cerradasValidas * 60L), 1, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(resueltasValidas * 60L), 1, RoundingMode.HALF_UP);
     }
 
     /** Formatea una duración promedio en minutos a texto legible para el agricultor. */

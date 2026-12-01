@@ -12,14 +12,13 @@
 .\mvnw.cmd test -Dtest=CultivoServiceTest   # una clase
 ```
 
-La suite integrada en `src/test/java/com/utp/AgroPiuraIoT/` cuenta con **209 pruebas**
-distribuidas en **28 clases** (**204 activas** y **5 desactivadas** a propósito en
-`ValidacionAgronomicaTest` hasta alinear las aserciones con el cierre completo de B2).
-Cinco clases (`RangoFisicoTest`, `CultivoExcelExporterTest`, `SeguridadC2C3UnitTest`,
-`IndicadoresD2D3Test` y `ReporteCultivoExcelExporterTest`, **37 pruebas**) son puramente
-unitarias y corren sin base de datos; el resto usa la base de datos PostgreSQL configurada y
-cada prueba corre anotada con `@Transactional` para revertirse al finalizar sin dejar datos
-residuales.
+La suite integrada en `src/test/java/com/utp/AgroPiuraIoT/` cuenta con **230 pruebas**
+distribuidas en **30 clases** (**230 activas y 0 `@Disabled`**). Siete clases
+(`RangoFisicoTest`, `CultivoExcelExporterTest`, `SeguridadC2C3UnitTest`,
+`IndicadoresD2D3Test`, `ReporteCultivoExcelExporterTest`, `HistoricoEscalableD1UnitTest` y
+`MotorAgronomicoB2A3UnitTest`, **71 pruebas**) son puramente unitarias y corren sin base de
+datos; el resto usa la base de datos PostgreSQL configurada y cada prueba corre anotada con
+`@Transactional` para revertirse al finalizar sin dejar datos residuales.
 
 | Clase | Pruebas | Estado | Qué cubre |
 |---|:---:|:---:|---|
@@ -46,11 +45,13 @@ residuales.
 | `TelemetriaControllerTest` | 12 | Activas | A2: reactivada con autenticación Bearer stateless; cubre 401 sin token/inválido, 403 nodo inactivo, invalidación al regenerar, lecturas normales y fuera de rango, lote mixto, lectura imposible, `idDispositivo` ajeno (400), sensor inexistente (404), payload vacío (400) y convivencia sin romper login ni CSRF web |
 | `LecturasDuplicadasTest` | 5 | Activas | A3: reenvío de lote sin duplicar lecturas ni alertas, duplicado dentro del mismo lote, misma fecha en otro sensor permitida, lecturas sin `fechaHora` y restricción única `uq_lecturas_sensor_fecha` en BD |
 | `RangoFisicoTest` | 6 | Activas | A1: rangos físicos por tipo de sensor, límites inclusivos, normalización de nombre, tipos desconocidos y valores nulos (unitaria, sin BD) |
-| `ValidacionAgronomicaTest` | 9 | 4 activas / 5 `@Disabled` | B3: 5 escenarios agronómicos sobre mango (sequía, exceso de riego, ola de calor, sensor dañado y nodo caído). Las 5 pruebas desactivadas cubren aserciones integradas con B1/B2/A2 (ver [13-reglas-agronomicas.md](13-reglas-agronomicas.md)) |
+| `ValidacionAgronomicaTest` | 9 | Activas | B3: 5 escenarios agronómicos sobre mango (sequía, exceso de riego, ola de calor, sensor dañado y nodo caído) más episodios, severidad y recomendaciones B2 — 9/9 activas (ver [13-reglas-agronomicas.md](13-reglas-agronomicas.md)) |
 | `SeguridadC2C3UnitTest` | 18 | Activas | C2/C3: perfil, cambio de contraseña, bloqueo de desactivación del último administrador, auditoría en uso, protección IDOR al asignar nodos y validación O(1) de tokens `ap_<id>_<secreto>` (unitaria, sin BD) |
 | `PerfilActividadSeguridadTest` | 5 | Activas | C2/C3: MockMvc de `/perfil`, `/cultivos/{id}/actividad` (admin 200 vs colaborador/ajeno 403), desactivación de cuenta e invalidación de sesión, cabecera `Content-Security-Policy` |
-| `IndicadoresD2D3Test` | 9 | Activas | D2/D3: cálculo determinista de % en rango 7d, tiempo medio de cierre, disponibilidad de nodos, tendencias (`SUBE`/`BAJA`/`ESTABLE`/`SIN_REFERENCIA`), eliminación de N+1 y doble consulta, y permisos/auditoría de `ReporteController` (unitaria, sin BD) |
+| `IndicadoresD2D3Test` | 9 | Activas | D2/D3: cálculo determinista de % en rango 7d, tiempo medio de atención/cierre, disponibilidad de nodos, tendencias (`SUBE`/`BAJA`/`ESTABLE`/`SIN_REFERENCIA`), eliminación de N+1 y doble consulta, y permisos/auditoría de `ReporteController` (unitaria, sin BD) |
 | `ReporteCultivoExcelExporterTest` | 2 | Activas | D2/D3: generación y lectura con Apache POI de las 3 hojas (`Resumen e Indicadores`, `Lecturas`, `Alertas`) con datos y cultivo vacío (unitaria, sin BD) |
+| `HistoricoEscalableD1UnitTest` | 10 | Activas | D1: paginación de 50 filas con conservación de filtros, agregación diaria SQL (`date_trunc`) para rangos > 14 días, consulta paginada de alertas y `ValidadorCoordenadasPiura` (unitaria, sin BD) |
+| `MotorAgronomicoB2A3UnitTest` | 24 | Activas | B2/A3/B3: plantillas de umbrales (5 cultivos MIDAGRI/FAO), 8 combinaciones de recomendaciones + aviso de lluvia con pronóstico, atención con responsable/comentario/auditoría, guardia defensiva `RangoFisico`, nodos compartidos N:M y lecturas atrasadas sin reabrir episodios cerrados (unitaria, sin BD) |
 
 ### Bloque de pruebas adicionales por frentes paralelos de cierre (C2/C3 y D2/D3)
 

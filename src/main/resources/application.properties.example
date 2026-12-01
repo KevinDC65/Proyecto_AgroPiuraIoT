@@ -46,3 +46,10 @@ agro.iot.nodo.minutos-en-linea=30
 agro.iot.nodo.horas-alerta-sin-conexion=6
 agro.iot.monitor.habilitado=true
 agro.iot.monitor.intervalo-ms=300000
+
+# D1 — Histórico escalable (agregación diaria) y límites geográficos de la región Piura
+agro.historico.dias-agregacion-diaria=14
+agro.cultivo.piura.lat-min=-6.35
+agro.cultivo.piura.lat-max=-4.05
+agro.cultivo.piura.lon-min=-81.35
+agro.cultivo.piura.lon-max=-79.20

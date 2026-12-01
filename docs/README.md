@@ -81,19 +81,21 @@ Proyecto_AgroPiuraIoT/
 │   ├── controller/                 # Controladores web, perfil, actividad, reportes y API de telemetría
 │   ├── exception/                  # Errores de dominio (404 y 400)
 │   ├── integration/clima/          # Cliente de OpenWeatherMap
-│   ├── model/                      # RangoFisico, dto/ y entity/ (13 entidades JPA)
+│   ├── model/                      # RangoFisico, dto/ y entity/ (14 entidades JPA)
 │   ├── port/                       # Interfaces hacia servicios externos
 │   ├── repository/                 # Acceso a datos (Spring Data JPA)
 │   ├── security/                   # Login, bloqueo, tokens Bearer O(1) de nodos y permisos por cultivo
-│   ├── service/                    # Lógica de negocio (alertas, telemetría, auditoría, KPIs, histórico, reportes)
+│   ├── service/                    # Lógica de negocio (alertas, plantillas, recomendaciones, telemetría, auditoría, KPIs, histórico, reportes)
 │   └── util/excel/                 # Exportadores a Excel (Apache POI, incluido reporte de 3 hojas)
 ├── src/main/resources/
 │   ├── static/                     # css/app.css, js/app.js, js/chart.umd.min.js, img/favicon.svg
 │   ├── templates/                  # Vistas Thymeleaf (components/ tiene layout e iconos)
+│   ├── plantillas-umbral.csv       # Plantillas agronómicas MIDAGRI/FAO (B2)
+│   ├── recomendaciones.properties  # Catálogo externo de recomendaciones por variable/dirección (B2)
 │   ├── application.properties.example
 │   ├── application-prod.properties.example
 │   └── logback-spring.xml
-└── src/test/java/...               # Suite automática (209 pruebas en 28 clases: 204 activas, 5 @Disabled)
+└── src/test/java/...               # Suite automática (230 pruebas activas en 30 clases, 0 @Disabled)
 ```
 
 ## Equipo

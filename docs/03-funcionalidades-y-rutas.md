@@ -18,10 +18,11 @@
 Elementos resueltos o retirados respecto a la versión inicial:
 - Bloqueo por intentos fallidos, política de contraseñas, perfil propio, auditoría en uso, cabecera CSP, fix IDOR de nodos y tokens O(1) implementados (C1, C2, C3).
 - Recepción real de lecturas desde nodos ESP32 habilitada en `POST /api/telemetria` con token Bearer y prevención de duplicados (A1, A2, A3).
-- Alertas agrupadas por episodios con severidad y cierre automático al volver al rango (B1).
+- Alertas agrupadas por episodios con severidad, cierre automático, recomendaciones agronómicas (con aviso opcional de lluvia), plantillas por tipo de cultivo (MIDAGRI/FAO) y atención con responsable/fecha/comentario implementadas (B1, B2, B3).
+- Histórico y alertas paginados a 50 filas por página, agregación diaria en BD (`date_trunc('day', fecha_hora)`) para rangos > 14 días y validación geográfica en Piura implementados (D1).
 - Elementos sin lógica de negocio ("Pagos" y "Plan Productor") retirados del menú lateral (D2).
 
-Pendientes en integración desde ramas en curso: paginación del histórico y alertas / agregación diaria (D1) y plantillas de umbrales, recomendaciones y atención con responsable (B2).
+Todos los frentes del plan de sprints (A1–E3, 15/15 issues) están integrados en `main` para la versión **1.0.0**.
 
 ## Pantallas
 

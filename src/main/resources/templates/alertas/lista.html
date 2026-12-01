@@ -125,6 +125,23 @@
                     </tbody>
                 </table>
             </div>
+            <nav class="paginacion" aria-label="Paginación de alertas"
+                 th:if="${paginaAlertas != null and paginaAlertas.totalPages > 1}">
+                <span class="paginacion-info"
+                      th:text="'Página ' + (${paginaAlertas.number} + 1) + ' de ' + ${paginaAlertas.totalPages} + ' (' + ${paginaAlertas.totalElements} + ' alertas)'">
+                    Página 1 de 2
+                </span>
+                <div class="paginacion-acciones">
+                    <a class="btn secundario chico" th:if="${paginaAlertas.hasPrevious()}"
+                       th:href="@{/alertas(pagina=${paginaAlertas.number - 1})}">Anterior</a>
+                    <span class="btn secundario chico deshabilitado" aria-disabled="true"
+                          th:unless="${paginaAlertas.hasPrevious()}">Anterior</span>
+                    <a class="btn secundario chico" th:if="${paginaAlertas.hasNext()}"
+                       th:href="@{/alertas(pagina=${paginaAlertas.number + 1})}">Siguiente</a>
+                    <span class="btn secundario chico deshabilitado" aria-disabled="true"
+                          th:unless="${paginaAlertas.hasNext()}">Siguiente</span>
+                </div>
+            </nav>
         </section>
 
         <section class="panel" aria-labelledby="t-nodos-alerta" th:unless="${#lists.isEmpty(alertasNodos)}">

@@ -28,6 +28,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -270,6 +272,19 @@ public class AlertasService {
     @Transactional(readOnly = true)
     public List<Alerta> listarPara(String correo) {
         return alertas.buscarPorUsuario(correo);
+    }
+
+    /** Página de alertas (50 por página) para los cultivos del usuario (D1). */
+    @Transactional(readOnly = true)
+    public Page<Alerta> listarParaPaginado(String correo, int pagina) {
+        int paginaSegura = Math.max(0, pagina);
+        Page<Alerta> resultado = alertas.buscarPorUsuarioPaginado(
+                correo, PageRequest.of(paginaSegura, HistoricoService.TAMANO_PAGINA));
+        if (resultado.getTotalPages() > 0 && paginaSegura >= resultado.getTotalPages()) {
+            return alertas.buscarPorUsuarioPaginado(
+                    correo, PageRequest.of(resultado.getTotalPages() - 1, HistoricoService.TAMANO_PAGINA));
+        }
+        return resultado;
     }
 
     /** Cuenta los episodios actualmente abiertos en los cultivos del usuario. */

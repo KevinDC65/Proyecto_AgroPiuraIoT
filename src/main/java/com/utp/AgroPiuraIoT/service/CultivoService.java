@@ -48,6 +48,7 @@ public class CultivoService {
     private final NodoTokenService tokens;
     private final AuditoriaService auditoria;
     private final PlantillaUmbralService plantillas;
+    private final ValidadorCoordenadasPiura validadorCoordenadas;
 
     @Autowired
     public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
@@ -55,7 +56,8 @@ public class CultivoService {
                           RolRepository roles, SensorRepository sensores,
                           TipoSensorRepository tipos, AlertasService alertas,
                           NodoTokenService tokens, AuditoriaService auditoria,
-                          PlantillaUmbralService plantillas) {
+                          PlantillaUmbralService plantillas,
+                          ValidadorCoordenadasPiura validadorCoordenadas) {
         this.cultivos = cultivos;
         this.dispositivos = dispositivos;
         this.usuarios = usuarios;
@@ -67,6 +69,18 @@ public class CultivoService {
         this.tokens = tokens;
         this.auditoria = auditoria;
         this.plantillas = plantillas;
+        this.validadorCoordenadas = validadorCoordenadas != null
+                ? validadorCoordenadas : new ValidadorCoordenadasPiura();
+    }
+
+    public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
+                          UsuarioRepository usuarios, UsuarioCultivoRepository accesos,
+                          RolRepository roles, SensorRepository sensores,
+                          TipoSensorRepository tipos, AlertasService alertas,
+                          NodoTokenService tokens, AuditoriaService auditoria,
+                          PlantillaUmbralService plantillas) {
+        this(cultivos, dispositivos, usuarios, accesos, roles, sensores, tipos,
+                alertas, tokens, auditoria, plantillas, new ValidadorCoordenadasPiura());
     }
 
     public CultivoService(CultivoRepository cultivos, DispositivoIoTRepository dispositivos,
@@ -75,7 +89,7 @@ public class CultivoService {
                           TipoSensorRepository tipos, AlertasService alertas,
                           NodoTokenService tokens, AuditoriaService auditoria) {
         this(cultivos, dispositivos, usuarios, accesos, roles, sensores, tipos,
-                alertas, tokens, auditoria, null);
+                alertas, tokens, auditoria, null, new ValidadorCoordenadasPiura());
     }
 
     /** Resultado de crear un cultivo con aplicación opcional de plantilla de umbrales (B2). */
@@ -322,6 +336,7 @@ public class CultivoService {
     }
 
     private void aplicar(CultivoForm form, Cultivo cultivo) {
+        validadorCoordenadas.validar(form.latitud(), form.longitud());
         cultivo.setNombre(form.nombre().trim());
         cultivo.setTipoCultivo(form.tipoCultivo().trim());
         cultivo.setUbicacion(form.ubicacion() == null || form.ubicacion().isBlank()

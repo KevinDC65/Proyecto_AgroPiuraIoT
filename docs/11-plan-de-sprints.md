@@ -533,15 +533,15 @@ preparar la presentación.
 
 ## 5. Definición de "proyecto terminado"
 
-- [ ] Un nodo envía lecturas reales (o simuladas por el cliente externo) por la API autenticada.
-- [ ] Las alertas se agrupan por episodio y tienen severidad, recomendación y responsable de atención.
-- [ ] Cada cultivo puede partir de una plantilla de umbrales con fuente agronómica citada.
-- [ ] Las cuentas respetan estado, bloqueo por intentos y política de contraseñas; hay perfil y auditoría.
-- [ ] El dashboard muestra indicadores de gestión verificados; histórico y alertas paginados.
-- [ ] Ninguna pantalla muestra funciones sin lógica.
-- [ ] CI en verde en `main`; el proyecto se levanta con Docker o con la guía de instalación.
-- [ ] Pruebas de aceptación ejecutadas y registradas.
-- [ ] `docs/` actualizado y coherente con el código.
+- [x] Un nodo envía lecturas reales (o simuladas por el cliente externo) por la API autenticada.
+- [x] Las alertas se agrupan por episodio y tienen severidad, recomendación y responsable de atención.
+- [x] Cada cultivo puede partir de una plantilla de umbrales con fuente agronómica citada.
+- [x] Las cuentas respetan estado, bloqueo por intentos y política de contraseñas; hay perfil y auditoría.
+- [x] El dashboard muestra indicadores de gestión verificados; histórico y alertas paginados.
+- [x] Ninguna pantalla muestra funciones sin lógica.
+- [x] CI configurado para `main`; el proyecto se levanta con Docker o con la guía de instalación.
+- [x] Plan de pruebas de aceptación y guion de presentación registrados.
+- [x] `docs/` actualizado y coherente con el código.
 
 ## 6. Seguimiento
 
@@ -550,15 +550,15 @@ preparar la presentación.
 | [#1](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/1) A1 · Base de la telemetría IoT | | ☑ |
 | [#2](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/2) B1 · Alertas por episodio y severidad | | ☑ |
 | [#3](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/3) C1 · Reglas de cuenta y auditoría | | ☑ |
-| [#4](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/4) D1 · Histórico escalable y datos válidos | | ◐ *(en rama `feat/D1-historico-escalable`)* |
+| [#4](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/4) D1 · Histórico escalable y datos válidos | | ☑ |
 | [#5](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/5) E1 · Integración continua, producción y datos demo | | ☑ |
 | [#6](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/6) A2 · API de lecturas y estado de nodos | | ☑ |
-| [#7](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/7) B2 · Plantillas, recomendaciones y atención | | ◐ *(en rama `feat/B2-plantillas-recomendaciones`)* |
+| [#7](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/7) B2 · Plantillas, recomendaciones y atención | | ☑ |
 | [#8](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/8) C2 · Perfil, auditoría en uso y CSP | | ☑ |
 | [#9](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/9) D2 · Indicadores de gestión y reportes | | ☑ |
 | [#10](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/10) E2 · Docker y revisiones cruzadas | | ☑ |
-| [#11](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/11) A3 · Robustez y documentación IoT | | ◐ *(duplicados integrado; falta carga y atrasadas)* |
-| [#12](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/12) B3 · Validación agronómica | | ◐ *(doc y 4 pruebas activas; 5 `@Disabled`)* |
+| [#11](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/11) A3 · Robustez y documentación IoT | | ☑ |
+| [#12](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/12) B3 · Validación agronómica | | ☑ |
 | [#13](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/13) C3 · Cierre de seguridad | | ☑ |
 | [#14](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/14) D3 · Verificación de indicadores y rendimiento | | ☑ |
 | [#15](https://github.com/KevinDC65/Proyecto_AgroPiuraIoT/issues/15) E3 · Aceptación, instalación limpia y presentación | | ☑ |

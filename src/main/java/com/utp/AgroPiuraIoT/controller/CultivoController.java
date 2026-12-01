@@ -8,11 +8,13 @@ import com.utp.AgroPiuraIoT.service.AuditoriaService;
 import com.utp.AgroPiuraIoT.service.CultivoService;
 import com.utp.AgroPiuraIoT.service.NodoService;
 import com.utp.AgroPiuraIoT.service.SimuladorService;
+import com.utp.AgroPiuraIoT.service.ValidadorCoordenadasPiura;
 import com.utp.AgroPiuraIoT.util.excel.CultivoExcelExporter;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -42,15 +44,26 @@ public class CultivoController {
     private final SimuladorService simulador;
     private final PermisosCultivo permisos;
     private final AuditoriaService auditoria;
+    private final ValidadorCoordenadasPiura validadorCoordenadas;
 
+    @Autowired
     public CultivoController(CultivoService cultivos, NodoService nodos,
                              SimuladorService simulador, PermisosCultivo permisos,
-                             AuditoriaService auditoria) {
+                             AuditoriaService auditoria,
+                             ValidadorCoordenadasPiura validadorCoordenadas) {
         this.cultivos = cultivos;
         this.nodos = nodos;
         this.simulador = simulador;
         this.permisos = permisos;
         this.auditoria = auditoria;
+        this.validadorCoordenadas = validadorCoordenadas != null
+                ? validadorCoordenadas : new ValidadorCoordenadasPiura();
+    }
+
+    public CultivoController(CultivoService cultivos, NodoService nodos,
+                             SimuladorService simulador, PermisosCultivo permisos,
+                             AuditoriaService auditoria) {
+        this(cultivos, nodos, simulador, permisos, auditoria, new ValidadorCoordenadasPiura());
     }
 
     @GetMapping
@@ -74,6 +87,8 @@ public class CultivoController {
     public String crear(@Valid @ModelAttribute("form") CultivoForm form, BindingResult errores,
                         @RequestParam(defaultValue = "false") boolean aplicarPlantilla,
                         Authentication auth, Model model, RedirectAttributes flash) {
+        validadorCoordenadas.erroresPorCampo(form.latitud(), form.longitud())
+                .forEach((campo, msg) -> errores.rejectValue(campo, "coordenadas.piura", msg));
         if (errores.hasErrors()) {
             model.addAttribute("cultivoId", null);
             return "cultivos/form";
@@ -127,6 +142,8 @@ public class CultivoController {
                              @Valid @ModelAttribute("form") CultivoForm form,
                              BindingResult errores, Authentication auth,
                              Model model, RedirectAttributes flash) {
+        validadorCoordenadas.erroresPorCampo(form.latitud(), form.longitud())
+                .forEach((campo, msg) -> errores.rejectValue(campo, "coordenadas.piura", msg));
         if (errores.hasErrors()) {
             model.addAttribute("cultivoId", id);
             return "cultivos/form";

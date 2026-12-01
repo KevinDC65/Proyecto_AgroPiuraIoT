@@ -496,7 +496,8 @@ class MotorAgronomicoB2A3UnitTest {
         n.setIdNotificacion(601);
         n.setAlerta(a);
 
-        when(mockAlertas.listarPara("admin@agropiura.com")).thenReturn(List.of(a));
+        when(mockAlertas.listarParaPaginado("admin@agropiura.com", 0))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(a)));
         when(mockAlertas.notificacionesDe("admin@agropiura.com")).thenReturn(List.of(n));
         when(mockNodos.listarAlertasNodoPara("admin@agropiura.com")).thenReturn(List.of());
 

@@ -5,10 +5,11 @@ qué tan grave es y qué se le recomienda al agricultor. Este documento es el re
 issue **B3 · Validación agronómica** (#12) y se apoya en lo construido en B1 (#2,
 episodios y severidad) y B2 (#7, plantillas y recomendaciones).
 
-> **Estado (25/11/2026):** las secciones 1 y 5 describen lo que ya existe o está en la rama
-> de B2. Las secciones 2, 3 y 4 describen la regla **acordada** que B1 debe implementar; se
-> marcan con *Pendiente B1* hasta que esté en `main`. Al integrarse, actualizar este
-> documento con los valores finales.
+> **Estado (01/12/2026 · v1.0.0):** todas las reglas descritas en este documento (plantillas
+> de umbrales B2, rangos físicos A1/B1/B3, severidad y episodios B1, recomendaciones y aviso
+> de lluvia B2, lecturas atrasadas A3 y los 5 escenarios de B3) están **integradas en `main`**
+> y cubiertas con las 9 pruebas activas de `ValidacionAgronomicaTest` y 24 pruebas unitarias
+> en `MotorAgronomicoB2A3UnitTest`.
 
 ---
 
@@ -51,57 +52,56 @@ límite físico del sensor.
 | FAO Ecocrop · *Musa* sp. | <https://ecocrop.apps.fao.org/ecocrop/srv/en/dataSheet?id=2483> | ☐ |
 | FAO Ecocrop · *Oryza sativa* | <https://ecocrop.apps.fao.org/ecocrop/srv/en/dataSheet?id=1574> | ☐ |
 
-## 2. Lecturas imposibles (sensor dañado) · *Pendiente B1*
+## 2. Lecturas imposibles (sensor dañado)
 
 Antes de comparar con el umbral del cultivo, la lectura se compara con el **rango físico**
-del sensor (issue A1). Fuera de ese rango no es un problema del cultivo sino del sensor:
+del sensor (`model/RangoFisico.java`). Fuera de ese rango no es un problema del cultivo sino
+del sensor:
 
 | Variable | Rango físico aceptado |
 |---|:---:|
 | Humedad de suelo | 0 – 100 % |
 | Humedad ambiente | 0 – 100 % |
 | pH de suelo | 0 – 14 |
-| Temperatura ambiente | −10 – 60 °C (rango del sensor del nodo de referencia; confirmar con A1) |
+| Temperatura ambiente | −10 – 60 °C |
 
-Regla: la lectura imposible **no genera alerta agronómica** ni notifica al agricultor como
-si su cultivo tuviera un problema; se registra como falla del sensor. **Hoy no se cumple:**
-un pH de 20 genera una alerta normal (escenario 4, sección 6).
+Regla implementada en `TelemetriaService` **y** como guardia defensiva en `AlertasService.evaluar`:
+la lectura imposible **no genera alerta agronómica** ni notifica al agricultor como si su
+cultivo tuviera un problema; queda en log como falla de sensor.
 
-## 3. Severidad · *Pendiente B1*
+## 3. Severidad
 
 La severidad mide qué tan lejos del rango está la lectura, como porcentaje del ancho del
-rango del umbral:
+rango del umbral (`agro.alertas.severidad.*`):
 
 ```
 desvío = (mínimo − valor) / (máximo − mínimo)   si está bajo el mínimo
 desvío = (valor − máximo) / (máximo − mínimo)   si está sobre el máximo
 ```
 
-| Severidad | Desvío | Ejemplo (humedad de suelo 30 – 70 %, ancho 40) |
+| Severidad | Desvío (configuración vigente en `application.properties`) | Ejemplo (humedad de suelo 30 – 70 %, ancho 40) |
 |---|:---:|---|
-| Leve | hasta 10 % | 26 – 29 % o 71 – 74 % |
-| Moderada | más de 10 % y hasta 30 % | 18 – 25 % o 75 – 82 % |
-| Crítica | más de 30 % | menos de 18 % o más de 82 % |
+| Leve | menor a 10 % | 27 – 29 % o 71 – 73 % |
+| Moderada | desde 10 % hasta 25 % | 20 – 26 % o 74 – 80 % |
+| Crítica | mayor a 25 % | menos de 20 % o más de 80 % |
 
-Porcentajes propuestos por B3 tras revisar los escenarios: con 10 / 30 una temperatura de
-33 °C en mango (rango 16 – 32, desvío 6 %) es **leve** y 38 °C (desvío 38 %) es **crítica**,
-lo que coincide con el criterio agronómico. Si B1 implementa otros valores, registrar aquí
-los finales y el motivo.
+Además, si un episodio permanece abierto durante al menos `agro.alertas.severidad.minutos-escalamiento`
+(por defecto **60 minutos**), su severidad escala un nivel automáticamente (`leve` → `moderada` → `critica`).
 
-## 4. Episodios · *Pendiente B1*
+## 4. Episodios
 
-Un **episodio** agrupa lecturas consecutivas fuera de rango de la misma variable en el
-mismo nodo, para no enviar una alerta por cada lectura:
+Un **episodio** agrupa lecturas consecutivas fuera de rango de la misma variable y dirección
+(`bajo`/`alto`), para no enviar una alerta por cada lectura:
 
 - **Se abre** con la primera lectura fuera de rango (una sola notificación por usuario).
-- **Se actualiza** con cada lectura fuera de rango siguiente: la severidad del episodio es
-  la mayor alcanzada.
-- **Se cierra** con la primera lectura que vuelve al rango, guardando la fecha de cierre.
-- Una lectura **atrasada** (con fecha anterior al cierre) se guarda pero no reabre el
-  episodio (regla de A3).
-
-**Hoy** el motor genera una alerta por cada lectura fuera de rango (escenario 3: la ola de
-calor produce 4 alertas en lugar de 1 episodio).
+- **Se actualiza** con cada lectura fuera de rango siguiente (`valor_extremo`, `cantidad_lecturas`,
+  y severidad máxima alcanzada).
+- **Se cierra** con la primera lectura que vuelve al rango, guardando `fecha_cierre`.
+- **Nodos compartidos (N:M):** si un nodo pertenece a más de un cultivo, `AlertasService` evalúa
+  todos los umbrales coincidentes.
+- **Lecturas atrasadas (A3):** una lectura con `fechaHora` anterior a un episodio cerrado o
+  anterior al inicio de uno abierto se guarda en `lecturas`, pero no reabre episodios cerrados
+  ni altera episodios posteriores.
 
 ## 5. Recomendaciones (B2)
 
@@ -131,14 +131,12 @@ por hora desde el 02/11/2026 06:00.
 .\mvnw.cmd test -Dtest=ValidacionAgronomicaTest
 ```
 
-| # | Escenario | Lecturas | Esperado | Resultado hoy |
+| # | Escenario | Lecturas | Esperado | Resultado en v1.0.0 |
 |---|---|---|---|---|
-| 1 | Sequía | Humedad de suelo 45 → 38 → 32 → 28 → 22 → 18 % | Sin alerta hasta 32 %; alerta desde 28 %; notificación al administrador; recomendación de regar; severidad leve → moderada | Alertas y notificación: se cumple. Severidad y recomendación: pendiente B1 / B2 |
-| 2 | Exceso de riego | Humedad de suelo 60 → 68 → 72 → 85 → 95 → 99 % | Alerta desde 72 %; recomendación de suspender riego; severidad hasta crítica | Alertas: se cumple. Severidad y recomendación: pendiente B1 / B2 |
-| 3 | Ola de calor | Temperatura 28 → 31 → 33 → 36 → 38 → 34 → 30 → 27 °C (y humedad del aire 45 %) | Un episodio abierto en 33 °C y cerrado en 30 °C; severidad máxima crítica (38 °C); alerta aparte por aire seco | Alertas fuera de rango y nada al volver: se cumple. **4 alertas en lugar de 1 episodio** (pendiente B1) |
-| 4 | Sensor dañado | pH 20,00 y temperatura −50 °C | Sin alerta agronómica; registrado como falla de sensor | **No se cumple:** genera alertas normales. Prueba desactivada hasta B1 + rangos físicos de A1 |
-| 5 | Nodo caído | 3 lecturas y luego silencio | Nodo "sin comunicación" y aviso al administrador | **No existe aún:** depende de A2. Prueba desactivada |
+| 1 | Sequía | Humedad de suelo 45 → 38 → 32 → 28 → 22 → 18 % | Sin alerta hasta 32 %; 1 episodio desde 28 %; notificación única; recomendación de regar; severidad leve → moderada → crítica | ✔ Cumplido y cubierto en `ValidacionAgronomicaTest` |
+| 2 | Exceso de riego | Humedad de suelo 60 → 68 → 72 → 85 → 95 → 99 % | Episodio desde 72 %; recomendación de suspender riego y revisar drenaje; severidad hasta crítica | ✔ Cumplido y cubierto en `ValidacionAgronomicaTest` |
+| 3 | Ola de calor | Temperatura 28 → 31 → 33 → 36 → 38 → 34 → 30 → 27 °C (y humedad del aire 45 %) | Un episodio abierto en 33 °C (4 lecturas, extremo 38 °C) y cerrado en 30 °C; alerta aparte por aire seco | ✔ Cumplido y cubierto en `ValidacionAgronomicaTest` |
+| 4 | Sensor dañado | pH 20,00 y temperatura −50 °C | Sin alerta agronómica; descartado por `RangoFisico` y registrado en log | ✔ Cumplido y cubierto en `ValidacionAgronomicaTest` y `MotorAgronomicoB2A3UnitTest` |
+| 5 | Nodo caído | 3 lecturas y luego silencio > 6 h | Nodo pasa a `SIN_CONEXION` y `NodoService` abre `alerta_nodo` | ✔ Cumplido y cubierto en `ValidacionAgronomicaTest` y `NodoServiceTest` |
 
-Al integrarse B1, B2 y A2: activar las pruebas marcadas con `@Disabled`, completarlas con
-las APIs reales, volver a ejecutar y actualizar la columna "Resultado hoy" y el comentario
-del issue #12.
+Todas las pruebas de `ValidacionAgronomicaTest` (9/9) se encuentran activas (0 `@Disabled`).
