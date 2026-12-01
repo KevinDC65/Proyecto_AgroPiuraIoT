@@ -79,13 +79,13 @@
         <section class="panel" aria-labelledby="t-lecturas" th:unless="${#lists.isEmpty(puntos)}">
             <div class="panel-cabeza">
                 <h2 id="t-lecturas">Lecturas</h2>
-                <span class="suave" th:text="${#lists.size(puntos)} + ' registros'">48 registros</span>
+                <span class="suave" th:text="${paginaLecturas.totalElements} + ' registros'">48 registros</span>
             </div>
             <div class="tabla-marco alto">
                 <table class="tabla apilable">
                     <thead><tr><th>Fecha y hora</th><th>Variable</th><th class="der">Valor</th><th>Estado</th></tr></thead>
                     <tbody>
-                    <tr th:each="p : ${puntos}">
+                    <tr th:each="p : ${paginaLecturas.content}">
                         <td data-etiqueta="Fecha" class="num" th:text="${p.fechaHora}">17/11 08:40</td>
                         <td data-etiqueta="Variable" th:text="${#strings.capitalize(#strings.replace(p.variable, '_', ' '))}">Humedad suelo</td>
                         <td data-etiqueta="Valor" class="der num" th:text="${#numbers.formatDecimal(p.valor, 1, 2)} + ' ' + ${p.unidad}">48,00 %</td>
@@ -97,6 +97,13 @@
                     </tbody>
                 </table>
             </div>
+            <nav class="paginacion" aria-label="Paginación de lecturas" th:if="${paginaLecturas.totalPages > 1}">
+                <a class="btn secundario" th:if="${paginaLecturas.hasPrevious()}"
+                   th:href="@{/cultivos/{id}/historico(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta}, pagina=${paginaLecturas.number})}">Anterior</a>
+                <span class="suave" th:text="'Página ' + ${paginaLecturas.number + 1} + ' de ' + ${paginaLecturas.totalPages}">Página 1 de 3</span>
+                <a class="btn secundario" th:if="${paginaLecturas.hasNext()}"
+                   th:href="@{/cultivos/{id}/historico(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta}, pagina=${paginaLecturas.number + 2})}">Siguiente</a>
+            </nav>
         </section>
     </main>
 </div>

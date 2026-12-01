@@ -5,6 +5,32 @@ entrada explica **qué** cambió y **por qué**, para que cualquier integrante p
 el estado actual sin leer todo el código.
 
 ---
+## 30/11/2026 · D1: paginación de la tabla del histórico
+
+Segundo paso del issue #4 (D1). La tabla de lecturas del histórico cargaba todas las filas
+del rango; ahora se muestra en páginas de 50.
+
+**Cambiado:**
+- `LecturaRepository.paginarPorCultivoYRango`: consulta paginada con su consulta de conteo
+  aparte. Ordena de la más reciente a la más antigua y desempata por `idLectura`, para que
+  el orden sea estable entre páginas.
+- `HistoricoService.pagina(...)` y la constante `TAMANO_PAGINA` (50). La numeración empieza
+  en 1; un número menor se toma como 1 y uno mayor que el total muestra la última página.
+- `HistoricoController`: parámetro `pagina` (por defecto 1) y atributo `paginaLecturas`.
+- `historico/lista.html`: la tabla muestra la página y la barra Anterior / Siguiente
+  conserva las fechas del filtro. La exportación a Excel sigue usando solo el filtro, no la
+  página. Estilo nuevo `.paginacion` al final de `app.css`.
+- Pruebas nuevas en `HistoricoServiceTest`. Total: 127 pruebas, 115 activas y 12 de
+  telemetría desactivadas hasta el issue A2.
+
+**Pendiente:** la gráfica y el resumen siguen cargando todo el rango hasta el paso de
+agregación diaria; la paginación de las alertas; la propuesta sobre "Pagos" y el plan.
+
+**Verificado:** `.\mvnw.cmd test` en verde; en el navegador, con 52 lecturas simuladas: la
+tabla muestra 50 filas y "Página 1 de 2", Siguiente y Anterior conservan las fechas del
+filtro, la exportación a Excel trae las 52 lecturas, y la barra se ve bien a 390 px.
+
+---
 ## 27/11/2026 · D1: coordenadas de los cultivos limitadas a la región de Piura
 
 Primer paso del issue #4 (D1 · Histórico escalable y datos válidos). Hasta ahora la latitud

@@ -16,8 +16,9 @@
 | — | Simulador de lecturas (demostración) | ✔ | `SimuladorService` |
 
 Pendientes conocidos (no implementados): límite de intentos de inicio de sesión,
-paginación del histórico y de las alertas, recepción real de lecturas desde el ESP32
-(hoy se usan lecturas simuladas), pagos (la portada lo muestra como "Pronto").
+paginación de las alertas, agregación diaria de la gráfica del histórico, recepción real
+de lecturas desde el ESP32 (hoy se usan lecturas simuladas), pagos (la portada lo muestra
+como "Pronto").
 
 ## Pantallas
 
@@ -32,7 +33,7 @@ paginación del histórico y de las alertas, recepción real de lecturas desde e
 | **Umbrales** `/cultivos/{id}/umbrales` | Umbral de cada variable con su banda de rango | Guardar o eliminar umbral |
 | **Alertas** `/alertas` | Notificaciones no leídas y alertas de los cultivos del usuario | Marcar leída, marcar atendida |
 | **Accesos** `/cultivos/{id}/accesos` | Personas con acceso y su rol | Asignar por correo, cambiar rol, quitar |
-| **Histórico** `/cultivos/{id}/historico` | Gráfica cronológica, resumen por variable (mín, máx, promedio) y tabla de lecturas | Filtrar por fechas, exportar a Excel |
+| **Histórico** `/cultivos/{id}/historico` | Gráfica cronológica, resumen por variable (mín, máx, promedio) y tabla de lecturas en páginas de 50 | Filtrar por fechas, pasar de página, exportar a Excel |
 | **Mapa** `/mapa` | Cultivos con coordenadas, marcados por estado | Ir al detalle |
 | **Errores** | 403, 404, 4xx y 5xx con mensaje claro y enlace de regreso | — |
 
@@ -70,7 +71,7 @@ acceso al cultivo; "Admin" es el administrador **de ese cultivo**.
 | POST | `/cultivos/{id}/accesos` | Admin | Asignar o cambiar rol |
 | POST | `/cultivos/{id}/accesos/quitar` | Admin | Quitar acceso |
 | GET | `/historico` | Sesión | Redirige al histórico del primer cultivo (o a `/cultivos` si no hay) |
-| GET | `/cultivos/{id}/historico?desde=&hasta=` | Miembro | Histórico filtrado |
+| GET | `/cultivos/{id}/historico?desde=&hasta=&pagina=` | Miembro | Histórico filtrado; `pagina` (desde 1, por defecto 1) elige la página de la tabla |
 | GET | `/cultivos/{id}/historico/exportar.xlsx?desde=&hasta=` | Miembro | Excel del histórico con el mismo filtro |
 | GET | `/mapa` | Sesión | Mapa de cultivos propios |
 

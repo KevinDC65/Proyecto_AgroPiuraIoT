@@ -7,6 +7,7 @@ import com.utp.AgroPiuraIoT.service.HistoricoService;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -45,6 +46,7 @@ public class HistoricoController {
     public String vista(@PathVariable Integer idCultivo,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+                        @RequestParam(defaultValue = "1") int pagina,
                         Model model) {
         model.addAttribute("cultivo", cultivos.buscar(idCultivo));
         // La vista reutiliza el filtro en los inputs y en el enlace de exportación.
@@ -53,10 +55,13 @@ public class HistoricoController {
         try {
             model.addAttribute("puntos", historico.puntos(idCultivo, desde, hasta));
             model.addAttribute("resumen", historico.resumen(idCultivo, desde, hasta));
+            // La tabla muestra una página de lecturas; la gráfica y el resumen usan todo el rango.
+            model.addAttribute("paginaLecturas", historico.pagina(idCultivo, desde, hasta, pagina));
         } catch (ReglaNegocioException e) {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("puntos", List.of());
             model.addAttribute("resumen", List.of());
+            model.addAttribute("paginaLecturas", Page.empty());
         }
         return "historico/lista";
     }
