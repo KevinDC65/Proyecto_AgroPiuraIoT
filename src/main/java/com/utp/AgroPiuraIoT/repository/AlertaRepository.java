@@ -3,6 +3,8 @@ package com.utp.AgroPiuraIoT.repository;
 import com.utp.AgroPiuraIoT.model.entity.Alerta;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,6 +54,28 @@ public interface AlertaRepository extends JpaRepository<Alerta, Integer> {
             ORDER BY a.fechaAlerta DESC
             """)
     List<Alerta> buscarPorUsuario(@Param("correo") String correo);
+
+    /**
+     * Alertas paginadas de los cultivos a los que el usuario tiene acceso, más recientes primero
+     * con desempate por id para mantener un orden estable entre páginas (D1).
+     */
+    @Query(value = """
+            SELECT a FROM Alerta a
+            JOIN FETCH a.umbral u
+            JOIN FETCH u.cultivo
+            JOIN FETCH u.tipoSensor
+            WHERE u.cultivo.idCultivo IN (
+                SELECT uc.cultivo.idCultivo FROM UsuarioCultivo uc WHERE uc.usuario.correo = :correo
+            )
+            ORDER BY a.fechaAlerta DESC, a.idAlerta DESC
+            """,
+            countQuery = """
+            SELECT COUNT(a) FROM Alerta a
+            WHERE a.umbral.cultivo.idCultivo IN (
+                SELECT uc.cultivo.idCultivo FROM UsuarioCultivo uc WHERE uc.usuario.correo = :correo
+            )
+            """)
+    Page<Alerta> buscarPorUsuarioPaginado(@Param("correo") String correo, Pageable pageable);
 
     /** Episodios de alerta abiertos en los cultivos del usuario. */
     @Query("""
