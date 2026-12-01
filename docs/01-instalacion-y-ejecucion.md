@@ -244,7 +244,7 @@ export OPENWEATHER_API_KEY="tu-api-key-opcional"
 export SPRING_PROFILES_ACTIVE="prod"
 # Si no hay HTTPS delante en una prueba local: export COOKIE_SECURE="false"
 
-java -jar target/AgroPiuraIoT-0.0.1-SNAPSHOT.jar
+java -jar target/AgroPiuraIoT-1.0.0.jar
 ```
 
 **Ejecución con Docker en perfil `prod`:**
@@ -254,7 +254,40 @@ SPRING_PROFILES_ACTIVE=prod POSTGRES_PASSWORD=tu-clave-segura COOKIE_SECURE=fals
 ```
 
 Al arrancar con `SPRING_PROFILES_ACTIVE=prod`, `DataSeeder` siembra únicamente los catálogos
-(`roles`, `tipo_sensor`) y **no** crea los usuarios de demostración.
+(`roles`, `tipo_sensor`, `plantilla_umbral`) y **no** crea los usuarios de demostración.
+
+## 10. Despliegue en Heroku (Container Stack)
+
+El repositorio incluye `heroku.yml`, `Dockerfile` y `docker-entrypoint.sh` listos para
+desplegar en Heroku con Java 25:
+
+- `docker-entrypoint.sh` lee el puerto dinámico `$PORT`, limita la RAM (`-XX:MaxRAMPercentage=75.0`)
+  y convierte automáticamente `DATABASE_URL` de Heroku Postgres (`postgres://...`) en `DB_URL`
+  (`jdbc:postgresql://...?sslmode=require`), `DB_USER` y `DB_PASSWORD`.
+
+```bash
+# 1. Crear app en Heroku con stack container y PostgreSQL
+heroku create agropiura-iot
+heroku stack:set container -a agropiura-iot
+heroku addons:create heroku-postgresql:essential-0 -a agropiura-iot
+
+# 2. Cargar el esquema inicial (obligatorio por ddl-auto=validate)
+heroku pg:psql -a agropiura-iot < database/esquema.sql
+# Opcional: cargar datos de demostración de Piura
+# heroku pg:psql -a agropiura-iot < database/datos-demo.sql
+
+# 3. Configurar perfil de producción (y clave de clima opcional)
+heroku config:set SPRING_PROFILES_ACTIVE=prod COOKIE_SECURE=true -a agropiura-iot
+# Opcional: heroku config:set OPENWEATHER_API_KEY=tu_clave -a agropiura-iot
+
+# 4. Desplegar
+git push heroku main
+heroku logs --tail -a agropiura-iot
+```
+
+> **Nota para ESP32-C6 en Heroku:** Heroku sirve todas las aplicaciones por **HTTPS**
+> (`https://<tu-app>.herokuapp.com/api/telemetria`). Asegúrate de que el firmware use
+> `WiFiClientSecure` al apuntar a una URL `https://`.
 
 ## Problemas frecuentes
 

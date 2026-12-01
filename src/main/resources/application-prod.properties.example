@@ -8,6 +8,7 @@
 # =====================================================================
 
 spring.application.name=AgroPiuraIoT
+server.port=${PORT:8080}
 
 # Base de datos PostgreSQL (obligatorio definir DB_URL, DB_USER y DB_PASSWORD)
 spring.datasource.url=${DB_URL}
@@ -23,6 +24,8 @@ spring.jpa.show-sql=false
 # Clima OpenWeatherMap (opcional; sin clave el módulo se desactiva sin error)
 clima.openweather.api-key=${OPENWEATHER_API_KEY:}
 clima.cache.minutos=${CLIMA_CACHE_MINUTOS:30}
+clima.pronostico.probabilidad-lluvia=0.5
+clima.openweather.timeout-ms=5000
 
 # Seguridad de cuentas demo: DESACTIVADAS en producción
 agro.demo.admin.habilitado=false
@@ -63,3 +66,10 @@ agro.iot.nodo.minutos-en-linea=30
 agro.iot.nodo.horas-alerta-sin-conexion=6
 agro.iot.monitor.habilitado=true
 agro.iot.monitor.intervalo-ms=300000
+
+# Histórico escalable y validación geográfica de Piura (D1)
+agro.historico.dias-agregacion-diaria=14
+agro.cultivo.piura.lat-min=-6.35
+agro.cultivo.piura.lat-max=-4.05
+agro.cultivo.piura.lon-min=-81.35
+agro.cultivo.piura.lon-max=-79.20

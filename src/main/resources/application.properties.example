@@ -1,4 +1,5 @@
 spring.application.name=AgroPiuraIoT
+server.port=${PORT:8080}
 
 # PostgreSQL local — BD creada según DDL del informe (13 tablas) + database/indices.sql
 spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/agropiura}
