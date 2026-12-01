@@ -1,13 +1,15 @@
 /*
- * AgroPiura IoT - Cliente de telemetría para ESP32 (A2)
+ * AgroPiura IoT - Cliente de telemetría para ESP32 (A2/A3/C3)
  *
  * Envía lecturas periódicas de humedad de suelo, temperatura ambiente,
  * humedad ambiente y pH a POST /api/telemetria autenticándose con el token
- * Bearer generado en la aplicación web.
+ * Bearer estructurado ap_<idNodo>_<secreto> (validación O(1) en el servidor).
  *
  * Librerías requeridas en Arduino IDE:
  *   - WiFi.h y HTTPClient.h (incluidas en el paquete ESP32)
  *   - DHT sensor library (Adafruit)
+ *
+ * Seguridad: el token Bearer y la clave Wi-Fi NUNCA se imprimen por Serial.
  */
 
 #include <WiFi.h>
@@ -18,16 +20,22 @@
 const char* WIFI_SSID     = "TU_RED_WIFI";
 const char* WIFI_PASSWORD = "TU_CLAVE_WIFI";
 const char* API_URL       = "http://192.168.1.100:8080/api/telemetria";
-const char* NODO_TOKEN    = "ap_1_REEMPLAZA_CON_TU_TOKEN";
+
+// Formato estructurado O(1): ap_<idNodo>_<secreto>
+// Donde <secreto> tiene 43 caracteres en Base64 URL sin relleno (generado una sola vez
+// al registrar o regenerar el nodo en el detalle del cultivo).
+const char* NODO_TOKEN    = "ap_1_REEMPLAZA_CON_43_CARACTERES_BASE64URL_DEL_NODO";
 
 // Intervalo entre envíos en milisegundos (por defecto 5 minutos = 300000 ms)
 const unsigned long INTERVALO_MS = 300000UL;
 
 // ===== PINES DE SENSORES =====
-#define PIN_DHT           4    // DHT22 (temperatura y humedad ambiente)
+// IMPORTANTE: usar canales ADC1 (GPIO 32-39) para lecturas analógicas.
+// En ESP32 el periférico ADC2 no funciona de forma confiable cuando el Wi-Fi está activo.
+#define PIN_DHT           4    // DHT22 (temperatura y humedad ambiente, con pull-up 10 kΩ a 3V3)
 #define TIPO_DHT          DHT22
-#define PIN_HUMEDAD_SUELO 34   // Sensor capacitivo de humedad de suelo (ADC)
-#define PIN_PH_SUELO      35   // Módulo sensor de pH analógico (ADC)
+#define PIN_HUMEDAD_SUELO 34   // Sensor capacitivo de humedad de suelo (ADC1_CH6, solo entrada)
+#define PIN_PH_SUELO      35   // Módulo sensor de pH analógico (ADC1_CH7, solo entrada)
 
 // Calibración básica del sensor capacitivo de suelo (ajustar con suelo seco/mojado)
 const int ADC_SUELO_SECO   = 3200;
@@ -92,23 +100,34 @@ void enviarLecturas() {
 
   HTTPClient http;
   http.begin(API_URL);
+  http.setTimeout(8000);
   http.addHeader("Content-Type", "application/json");
+  // Nota de seguridad: el encabezado Authorization jamás se imprime en Serial.
   http.addHeader("Authorization", String("Bearer ") + NODO_TOKEN);
 
   int codigo = http.POST(json);
-  String respuesta = http.getString();
+  if (codigo > 0) {
+    String respuesta = http.getString();
+    Serial.print("[Telemetria] HTTP ");
+    Serial.print(codigo);
+    Serial.print(" -> ");
+    Serial.println(respuesta);
+  } else {
+    Serial.print("[Telemetria] Error de red (");
+    Serial.print(codigo);
+    Serial.print("): ");
+    Serial.println(http.errorToString(codigo));
+  }
   http.end();
-
-  Serial.print("HTTP ");
-  Serial.print(codigo);
-  Serial.print(" -> ");
-  Serial.println(respuesta);
 }
 
 void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
   dht.begin();
+  Serial.println("AgroPiura IoT - ESP32 iniciado (token oculto por seguridad)");
+  Serial.print("Endpoint configurado: ");
+  Serial.println(API_URL);
   conectarWiFi();
   enviarLecturas();
   ultimoEnvio = millis();

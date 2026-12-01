@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-  Simulador nativo en PowerShell de un nodo ESP32 para AgroPiura IoT (A2).
+  Simulador nativo en PowerShell de un nodo ESP32 para AgroPiura IoT (A2/A3).
 
 .EXAMPLE
-  .\iot\simulador-nodo.ps1 -Token "ap_1_TU_TOKEN" -Intervalo 5 -Ciclos 3
-  .\iot\simulador-nodo.ps1 -Token "ap_1_TU_TOKEN" -Intervalo 5 -Ciclos 3 -Anomalia
+  .\iot\simulador-nodo.ps1 -Token "ap_1_<secreto_43_chars>" -Intervalo 5 -Ciclos 3
+  .\iot\simulador-nodo.ps1 -Token "ap_1_<secreto_43_chars>" -Intervalo 5 -Ciclos 3 -Anomalia
+  .\iot\simulador-nodo.ps1 -Token "ap_1_<secreto_43_chars>" -Ciclos 1 -ConFecha -RepetirUltimo
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -12,11 +13,33 @@ param(
     [string]$Url = "http://localhost:8080/api/telemetria",
     [int]$Intervalo = 10,
     [int]$Ciclos = 0,
-    [switch]$Anomalia
+    [switch]$Anomalia,
+    [switch]$ConFecha,
+    [switch]$RepetirUltimo
 )
 
+function Enviar-Lote {
+    param(
+        [string]$Etiqueta,
+        [string]$JsonBody
+    )
+    $hora = Get-Date -Format "HH:mm:ss"
+    try {
+        $resp = Invoke-RestMethod -Uri $Url -Method Post `
+            -Headers @{ Authorization = "Bearer $Token" } `
+            -ContentType "application/json" `
+            -Body $JsonBody
+        Write-Host "[$hora] $Etiqueta -> OK: $($resp | ConvertTo-Json -Compress)"
+    } catch {
+        $status = $_.Exception.Response.StatusCode.value__
+        Write-Host "[$hora] $Etiqueta -> HTTP $status : $($_.ErrorDetails.Message)"
+    }
+}
+
+$incluirFecha = $ConFecha.IsPresent -or $RepetirUltimo.IsPresent
 $rnd = New-Object System.Random
 $ronda = 0
+$ultimoBody = $null
 
 while ($Ciclos -eq 0 -or $ronda -lt $Ciclos) {
     $ronda++
@@ -32,28 +55,32 @@ while ($Ciclos -eq 0 -or $ronda -lt $Ciclos) {
         $phSuelo  = [math]::Round(6.0 + $rnd.NextDouble() * 1.2, 2)
     }
 
-    $body = @{
+    $payload = @{
         lecturas = @(
             @{ tipoSensor = "humedad_suelo"; valor = $humSuelo },
             @{ tipoSensor = "temperatura_ambiente"; valor = $tempAmb },
             @{ tipoSensor = "humedad_ambiente"; valor = $humAmb },
             @{ tipoSensor = "ph_suelo"; valor = $phSuelo }
         )
-    } | ConvertTo-Json -Depth 3
+    }
+    if ($incluirFecha) {
+        $payload.fechaHora = Get-Date -Format "yyyy-MM-ddTHH:mm:ss"
+    }
 
-    $hora = Get-Date -Format "HH:mm:ss"
-    try {
-        $resp = Invoke-RestMethod -Uri $Url -Method Post `
-            -Headers @{ Authorization = "Bearer $Token" } `
-            -ContentType "application/json" `
-            -Body $body
-        Write-Host "[$hora] Ronda $ronda -> OK: $($resp | ConvertTo-Json -Compress)"
-    } catch {
-        $status = $_.Exception.Response.StatusCode.value__
-        Write-Host "[$hora] Ronda $ronda -> HTTP $status : $($_.ErrorDetails.Message)"
+    $body = $payload | ConvertTo-Json -Depth 3
+    $ultimoBody = $body
+
+    Enviar-Lote -Etiqueta "Ronda $ronda" -JsonBody $body
+
+    if ($RepetirUltimo -and $Ciclos -eq 0) {
+        Enviar-Lote -Etiqueta "Reenvio duplicado (A3)" -JsonBody $ultimoBody
     }
 
     if ($Ciclos -eq 0 -or $ronda -lt $Ciclos) {
         Start-Sleep -Seconds ([math]::Max(1, $Intervalo))
     }
+}
+
+if ($RepetirUltimo -and $Ciclos -gt 0 -and $null -ne $ultimoBody) {
+    Enviar-Lote -Etiqueta "Reenvio duplicado (A3)" -JsonBody $ultimoBody
 }
