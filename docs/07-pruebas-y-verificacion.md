@@ -7,6 +7,8 @@
 .\mvnw.cmd test -Dtest=CultivoServiceTest    # una clase
 ```
 
+**129 pruebas** en `src/test/java/com/utp/AgroPiuraIoT/`: 112 activas, 12 de telemetría
+desactivadas hasta el issue A2 y 5 de validación agronómica desactivadas hasta B1, B2 y A2. Usan la BD local configurada;
 **143 pruebas** en `src/test/java/com/utp/AgroPiuraIoT/` (131 activas y 12 de telemetría
 desactivadas hasta el issue A2). `RangoFisicoTest` es unitaria y no necesita BD. Usan la BD local configurada;
 cada prueba está anotada con `@Transactional` y se revierte al terminar, así que no deja
@@ -35,6 +37,7 @@ datos. Requieren PostgreSQL encendido con el esquema creado.
 | `LecturasDuplicadasTest` | 5 | A3: reenviar el mismo lote no duplica lecturas ni alertas; repetida dentro del lote; misma fecha en otro sensor no es duplicado; sin `fechaHora` nunca es duplicado; el índice único de la BD frena el duplicado aunque se salte el servicio |
 | `RangoFisicoTest` | 6 | A1: rangos físicos por tipo de sensor, límites inclusivos, tipos desconocidos (unitaria, sin BD) |
 | `TelemetriaControllerTest` | 12 | API de telemetría. **Desactivada** (`@Disabled`) hasta autenticar nodos con token (issue A2) |
+| `ValidacionAgronomicaTest` | 9 | Escenarios de B3 sobre un mango con la plantilla de B2: sequía, exceso de riego, ola de calor (4 activas). **Desactivadas** hasta B1, B2 y A2: sensor dañado, nodo caído, episodios, severidad y recomendaciones (5). Ver [13-reglas-agronomicas.md](13-reglas-agronomicas.md) |
 
 ### Escribir pruebas nuevas
 
