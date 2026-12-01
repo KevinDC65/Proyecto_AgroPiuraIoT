@@ -1,0 +1,49 @@
+services:
+  db:
+    # Se usa PostgreSQL 17-alpine porque database/esquema.sql incluye
+    # `SET transaction_timeout = 0;` (parámetro incorporado en PG 17).
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agropiura}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agropiura_dev_2026}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/esquema.sql:/docker-entrypoint-initdb.d/01-esquema.sql:ro
+      # Descomentar para cargar los datos de demostración al inicializar un volumen vacío:
+      # - ./database/datos-demo.sql:/docker-entrypoint-initdb.d/02-datos-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-agropiura}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-agropiura}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-agropiura_dev_2026}
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Para cambiar la clave del admin demo fuera de local (cuando SPRING_PROFILES_ACTIVE no es prod):
+      # ADMIN_DEMO_CLAVE: CambiaEstaClave2026
+    volumes:
+      - applogs:/app/logs
+
+volumes:
+  pgdata:
+  applogs:

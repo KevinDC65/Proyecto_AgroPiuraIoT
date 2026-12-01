@@ -1,0 +1,96 @@
+name: CI · AgroPiura IoT
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Compilar, probar y validar datos demo
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        # Se usa PostgreSQL 17 porque database/esquema.sql incluye
+        # `SET transaction_timeout = 0;` (parámetro incorporado en PG 17).
+        image: postgres:17
+        env:
+          POSTGRES_DB: agropiura
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_password_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Asegurar cliente PostgreSQL (psql)
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
+
+      - name: Cargar esquema en la base de datos de pruebas
+        env:
+          PGPASSWORD: ci_password_test
+        run: |
+          psql -h localhost -U postgres -d agropiura -v ON_ERROR_STOP=1 -f database/esquema.sql
+
+      - name: Generar application.properties desde plantilla
+        run: |
+          cp src/main/resources/application.properties.example src/main/resources/application.properties
+
+      - name: Ejecutar pruebas automáticas (Maven)
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/agropiura
+          DB_USER: postgres
+          DB_PASSWORD: ci_password_test
+          OPENWEATHER_API_KEY: ""
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
+
+      - name: Verificar carga idempotente de database/datos-demo.sql
+        env:
+          PGPASSWORD: ci_password_test
+        run: |
+          createdb -h localhost -U postgres agropiura_demo_check
+          psql -h localhost -U postgres -d agropiura_demo_check -v ON_ERROR_STOP=1 -f database/esquema.sql
+          psql -h localhost -U postgres -d agropiura_demo_check -v ON_ERROR_STOP=1 -f database/datos-demo.sql
+          # Segunda ejecución para confirmar idempotencia (sin errores ni duplicados)
+          psql -h localhost -U postgres -d agropiura_demo_check -v ON_ERROR_STOP=1 -f database/datos-demo.sql
+          psql -h localhost -U postgres -d agropiura_demo_check -v ON_ERROR_STOP=1 -c "
+            SELECT
+              (SELECT count(*) FROM public.cultivo) AS cultivos,
+              (SELECT count(*) FROM public.dispositivo_iot) AS dispositivos,
+              (SELECT count(*) FROM public.sensores) AS sensores,
+              (SELECT count(*) FROM public.umbrales) AS umbrales,
+              (SELECT count(*) FROM public.lecturas) AS lecturas,
+              (SELECT count(*) FROM public.alertas) AS alertas,
+              (SELECT count(*) FROM public.notificacion_usuario) AS notificaciones,
+              (SELECT count(*) FROM public.alerta_nodo) AS alertas_nodo;
+          "

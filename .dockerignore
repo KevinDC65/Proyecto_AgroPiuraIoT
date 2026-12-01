@@ -1,0 +1,38 @@
+# Control de versiones y CI
+.git
+.gitignore
+.github
+
+# Artefactos compilados y logs locales
+target/
+build/
+logs/
+evidencia/
+
+# Documentación y firmware IoT (no necesarios para compilar el backend)
+*.md
+docs/
+iot/
+
+# IDEs y editores
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+
+# Archivos de configuración local con credenciales (no empaquetar en la imagen)
+src/main/resources/application.properties
+src/main/resources/application-prod.properties
+.env
+.env.*
+
+# Archivos del sistema y de Docker
+.DS_Store
+Thumbs.db
+Dockerfile
+docker-compose.yml
+.dockerignore

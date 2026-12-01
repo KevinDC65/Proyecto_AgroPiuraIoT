@@ -145,6 +145,117 @@ revierte, así que no dejan datos. Detalle en [07-pruebas-y-verificacion.md](07-
 
 Se genera en `target/site/apidocs`.
 
+## 7. Ejecución rápida con Docker
+
+Permite levantar la aplicación y PostgreSQL sin instalar JDK 25 ni PostgreSQL en el equipo.
+Solo requiere **Docker Engine / Docker Desktop** con Docker Compose v2 (`docker compose version`).
+
+```bash
+docker compose up --build
+```
+
+Al iniciar por primera vez:
+
+1. El contenedor `db` (`postgres:17-alpine`) crea la base de datos `agropiura` y aplica
+   automáticamente `database/esquema.sql`.
+2. Cuando PostgreSQL supera su `healthcheck` (`pg_isready`), se compila e inicia `app`
+   (build multi-stage con JDK 25 y ejecución en JRE 25 con usuario no-root `agropiura`).
+3. La aplicación queda disponible en <http://localhost:8080>.
+
+Variables opcionales que se pueden sobrescribir antes de ejecutar `docker compose up`:
+
+| Variable | Por defecto en Compose | Uso |
+|---|---|---|
+| `POSTGRES_DB` | `agropiura` | Nombre de la base de datos |
+| `POSTGRES_USER` | `postgres` | Usuario de PostgreSQL |
+| `POSTGRES_PASSWORD` | `agropiura_dev_2026` | Contraseña de PostgreSQL (cambiar fuera de desarrollo) |
+| `APP_PORT` | `8080` | Puerto expuesto en el host para la app web |
+| `DB_PORT` | `5432` | Puerto expuesto en el host para PostgreSQL |
+| `OPENWEATHER_API_KEY` | vacío | Clave de OpenWeatherMap para el módulo de clima |
+| `SPRING_PROFILES_ACTIVE` | vacío | Definir `prod` para activar el perfil de producción |
+| `COOKIE_SECURE` | `false` | En `prod` sobre HTTPS usar `true`; en HTTP local dejar `false` |
+
+Comandos útiles:
+
+```bash
+# Detener contenedores conservando los datos de PostgreSQL
+docker compose down
+
+# Detener y eliminar también volúmenes (reinicio limpio desde esquema.sql)
+docker compose down -v
+```
+
+## 8. Carga de datos de demostración (`database/datos-demo.sql`)
+
+Para demostraciones, pruebas visuales o presentaciones, el script `database/datos-demo.sql`
+puebla una base de datos creada con `database/esquema.sql` con:
+
+- Catálogos (`roles`, `tipo_sensor`) y cuentas demo documentadas en
+  [10-usuarios-de-prueba.md](10-usuarios-de-prueba.md).
+- **4 cultivos reales de Piura** con coordenadas válidas: Mango en Tambogrande, Limón en
+  Chulucanas, Banano en Sullana y Arroz en Catacaos (Bajo Piura).
+- **4 nodos IoT** (3 en línea y 1 sin conexión para demostrar estados y `alerta_nodo`),
+  16 sensores y umbrales agronómicos basados en fuentes MIDAGRI/FAO.
+- **30 días de lecturas** (cada 2 horas) más episodios de alerta abiertos y cerrados con sus
+  notificaciones.
+
+El script es **idempotente**: se puede ejecutar más de una vez (antes o después de arrancar la
+aplicación) sin duplicar registros ni violar restricciones únicas.
+
+**Con PostgreSQL local:**
+
+```bash
+psql -h localhost -U postgres -d agropiura -v ON_ERROR_STOP=1 -f database/datos-demo.sql
+```
+
+**Con Docker Compose en ejecución:**
+
+```bash
+docker compose exec -T db psql -U postgres -d agropiura -v ON_ERROR_STOP=1 < database/datos-demo.sql
+```
+
+También puede descomentar el montaje `02-datos-demo.sql` en `docker-compose.yml` para que los
+datos de demostración se carguen automáticamente al inicializar un volumen vacío.
+
+## 9. Configuración con perfil de producción (`prod`)
+
+Para desplegar fuera de un equipo local se provee la plantilla
+`src/main/resources/application-prod.properties.example`, que:
+
+- Desactiva las cuentas de demostración (`agro.demo.admin.habilitado=false`).
+- Mantiene `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false` y `show-sql=false`.
+- Oculta trazas y mensajes internos de error (`server.error.include-stacktrace=never`,
+  `server.error.include-message=never`).
+- Configura cookies de sesión seguras (`HttpOnly`, `Secure` configurable con `COOKIE_SECURE`,
+  `SameSite=Lax`).
+- Escribe logs en archivo (`logging.file.name=${LOG_FILE:logs/agropiura.log}`).
+- Exige todas las credenciales desde variables de entorno (`DB_URL`, `DB_USER`, `DB_PASSWORD`,
+  `OPENWEATHER_API_KEY`), sin valores secretos en el repositorio.
+
+**Ejecución local/servidor con JAR:**
+
+```bash
+cp src/main/resources/application-prod.properties.example src/main/resources/application-prod.properties
+
+export DB_URL="jdbc:postgresql://localhost:5432/agropiura"
+export DB_USER="agropiura_app"
+export DB_PASSWORD="tu-clave-segura-aqui"
+export OPENWEATHER_API_KEY="tu-api-key-opcional"
+export SPRING_PROFILES_ACTIVE="prod"
+# Si no hay HTTPS delante en una prueba local: export COOKIE_SECURE="false"
+
+java -jar target/AgroPiuraIoT-0.0.1-SNAPSHOT.jar
+```
+
+**Ejecución con Docker en perfil `prod`:**
+
+```bash
+SPRING_PROFILES_ACTIVE=prod POSTGRES_PASSWORD=tu-clave-segura COOKIE_SECURE=false docker compose up --build
+```
+
+Al arrancar con `SPRING_PROFILES_ACTIVE=prod`, `DataSeeder` siembra únicamente los catálogos
+(`roles`, `tipo_sensor`) y **no** crea los usuarios de demostración.
+
 ## Problemas frecuentes
 
 | Síntoma | Causa | Solución |
