@@ -647,6 +647,9 @@ body.app { min-height: 100dvh; }
     margin-bottom: 1.25rem;
     overflow: hidden;
 }
+.metricas.metricas-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .metrica {
     display: grid;
     gap: 0.3rem;
@@ -755,6 +758,8 @@ li:first-child > .cultivo-fila { border-top: 0; }
 }
 .cultivo-nombre { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cultivo-sub { font-size: var(--t-sm); color: var(--tinta-suave); }
+.cultivo-kpis { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; margin-top: 0.25rem; }
+.cultivo-kpi { font-size: var(--t-xs); color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
 .cultivo-humedad { display: grid; gap: 0.3rem; }
 .cultivo-humedad-valor { font-size: var(--t-sm); color: var(--tinta-2); font-variant-numeric: tabular-nums; }
 .cultivo-temp { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
@@ -934,6 +939,7 @@ li:first-child > .enlace { border-top: 0; }
 }
 .filtros .campo { flex: 0 1 190px; }
 .filtros .empuje { margin-left: auto; }
+.filtros-exportar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
 /* ---------- histórico ---------- */
 .variables {
@@ -945,7 +951,26 @@ li:first-child > .enlace { border-top: 0; }
 .variable { padding: 1.1rem 1.25rem 1.2rem; display: grid; gap: 0.65rem; }
 .variable-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .variable-cabeza h2 { font-size: var(--t-base); font-weight: 600; color: var(--tinta-2); }
+.variable-valor-fila { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .variable .metrica-valor { font-size: 1.75rem; }
+.tendencia {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: var(--t-xs);
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    background: var(--neutro-fondo);
+    color: var(--neutro);
+}
+.tendencia-sube { background: var(--arcilla-velo); color: var(--arcilla-osc); }
+.tendencia-baja { background: var(--aviso-fondo); color: var(--aviso); }
+.tendencia-estable { background: var(--ok-fondo); color: var(--ok); }
+.tendencia-sin-ref { background: var(--neutro-fondo); color: var(--neutro); }
 .variable-pie {
     display: flex;
     justify-content: space-between;
@@ -1289,6 +1314,8 @@ body.publico { min-height: 100svh; background: var(--crema); }
     .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .metrica:nth-child(3) { border-left: 0; }
     .metrica:nth-child(n + 3) { border-top: 1px solid var(--linea-suave); }
+    .metricas.metricas-3 { grid-template-columns: 1fr; }
+    .metricas.metricas-3 .metrica + .metrica { border-left: 0; border-top: 1px solid var(--linea-suave); }
 
     .hero { grid-template-columns: 1fr; min-height: 0; padding: 1.5rem 0 3.5rem; }
     .capacidades { grid-template-columns: 1fr; gap: 2rem; padding: 2.5rem 0 3rem; }
@@ -1355,6 +1382,7 @@ body.publico { min-height: 100svh; background: var(--crema); }
     .filtros { padding: 1rem; }
     .filtros .campo { flex: 1 1 140px; }
     .filtros .empuje { margin-left: 0; }
+    .filtros-exportar { width: 100%; }
     .filtros .btn { flex: 1 1 auto; }
     .grafica { height: 280px; }
     .hero-acciones .btn { flex: 1 1 auto; }

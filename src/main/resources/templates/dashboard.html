@@ -45,6 +45,33 @@
             </div>
         </section>
 
+        <section class="metricas metricas-3" aria-label="Indicadores de gestión">
+            <div class="metrica">
+                <span class="metrica-etiqueta"><svg th:replace="~{components/icons :: icono('check-circulo')}"></svg> Lecturas en rango (7 días)</span>
+                <strong class="metrica-valor" th:if="${resumen.porcentajeEnRango7d != null}">
+                    <th:block th:text="${#numbers.formatDecimal(resumen.porcentajeEnRango7d, 1, 1)}">92,5</th:block><small>%</small></strong>
+                <strong class="metrica-valor suave" th:unless="${resumen.porcentajeEnRango7d != null}">—</strong>
+                <span class="metrica-nota"
+                      th:text="${resumen.porcentajeEnRango7d != null} ? 'Sobre lecturas con umbral configurado' : 'Sin lecturas con umbral en 7 días'">Sobre lecturas con umbral configurado</span>
+            </div>
+            <div class="metrica">
+                <span class="metrica-etiqueta"><svg th:replace="~{components/icons :: icono('reloj')}"></svg> Tiempo medio de cierre</span>
+                <strong class="metrica-valor" th:if="${resumen.tiempoMedioCierreMinutos != null}"
+                        th:text="${resumen.tiempoMedioCierreTexto}">1 h 30 min</strong>
+                <strong class="metrica-valor suave" th:unless="${resumen.tiempoMedioCierreMinutos != null}">Sin datos</strong>
+                <span class="metrica-nota"
+                      th:text="${resumen.tiempoMedioCierreMinutos != null} ? 'Promedio en episodios de alerta cerrados' : 'Aún sin episodios cerrados'">Promedio en episodios de alerta cerrados</span>
+            </div>
+            <div class="metrica">
+                <span class="metrica-etiqueta"><svg th:replace="~{components/icons :: icono('nodo')}"></svg> Disponibilidad de nodos</span>
+                <strong class="metrica-valor" th:if="${resumen.disponibilidadNodos != null}">
+                    <th:block th:text="${#numbers.formatDecimal(resumen.disponibilidadNodos, 1, 1)}">100,0</th:block><small>%</small></strong>
+                <strong class="metrica-valor suave" th:unless="${resumen.disponibilidadNodos != null}">—</strong>
+                <span class="metrica-nota"
+                      th:text="${resumen.nodosActivos > 0} ? (${resumen.nodosEnLinea} + ' de ' + ${resumen.nodosActivos} + ' nodos activos en línea') : 'Sin nodos activos'">0 de 0 nodos activos en línea</span>
+            </div>
+        </section>
+
         <div class="rejilla principal-lateral">
             <section class="panel" aria-labelledby="t-cultivos">
                 <div class="panel-cabeza">
@@ -81,6 +108,13 @@
                                             <span class="estado ok" th:if="${c.estado} == 'NORMAL'">Normal</span>
                                             <span class="estado sin-datos" th:if="${c.estado} == 'SIN_DATOS'">Sin datos</span>
                                         </span>
+                                    </div>
+                                    <div class="cultivo-kpis"
+                                         th:if="${c.porcentajeEnRango7d != null or c.nodosActivos > 0}">
+                                        <span class="cultivo-kpi" th:if="${c.porcentajeEnRango7d != null}"
+                                              th:text="'En rango 7d: ' + ${#numbers.formatDecimal(c.porcentajeEnRango7d, 1, 1)} + ' %'">En rango 7d: 90,0 %</span>
+                                        <span class="cultivo-kpi" th:if="${c.nodosActivos > 0}"
+                                              th:text="'Nodos: ' + ${c.nodosEnLinea} + '/' + ${c.nodosActivos} + ' (' + ${#numbers.formatDecimal(c.disponibilidadNodos, 1, 0)} + ' %)'">Nodos: 1/1 (100 %)</span>
                                     </div>
                                 </div>
                                 <div class="cultivo-humedad">

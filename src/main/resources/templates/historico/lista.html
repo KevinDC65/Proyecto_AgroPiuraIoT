@@ -30,9 +30,14 @@
                 <label class="campo"><span>Hasta</span><input type="date" name="hasta" th:value="${hasta}"></label>
                 <button class="btn" type="submit"><svg th:replace="~{components/icons :: icono('filtro')}"></svg> Aplicar</button>
                 <a class="btn fantasma" th:href="@{/cultivos/{id}/historico(id=${cultivo.idCultivo})}" th:if="${desde != null or hasta != null}">Limpiar</a>
-                <a class="btn secundario empuje"
-                   th:href="@{/cultivos/{id}/historico/exportar.xlsx(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta})}">
-                    <svg th:replace="~{components/icons :: icono('descargar')}"></svg> Exportar Excel</a>
+                <div class="filtros-exportar empuje">
+                    <a class="btn secundario"
+                       th:href="@{/cultivos/{id}/historico/exportar.xlsx(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta})}">
+                        <svg th:replace="~{components/icons :: icono('descargar')}"></svg> Exportar Excel</a>
+                    <a class="btn primario"
+                       th:href="@{/cultivos/{id}/reporte.xlsx(id=${cultivo.idCultivo}, desde=${desde}, hasta=${hasta})}">
+                        <svg th:replace="~{components/icons :: icono('descargar')}"></svg> Reporte integral (.xlsx)</a>
+                </div>
             </form>
         </section>
 
@@ -42,9 +47,23 @@
                     <h2 th:text="${#strings.capitalize(#strings.replace(r.variable, '_', ' '))}">Humedad suelo</h2>
                     <span class="suave" th:text="${r.total} + ' lecturas'">24 lecturas</span>
                 </div>
-                <strong class="metrica-valor" th:if="${r.promedio != null}">
-                    <th:block th:text="${#numbers.formatDecimal(r.promedio, 1, 1)}">47,2</th:block><small th:text="${r.unidad}">%</small></strong>
-                <strong class="metrica-valor suave" th:unless="${r.promedio != null}">—</strong>
+                <div class="variable-valor-fila">
+                    <strong class="metrica-valor" th:if="${r.promedio != null}">
+                        <th:block th:text="${#numbers.formatDecimal(r.promedio, 1, 1)}">47,2</th:block><small th:text="${r.unidad}">%</small></strong>
+                    <strong class="metrica-valor suave" th:unless="${r.promedio != null}">—</strong>
+                    <span class="tendencia tendencia-sube" th:if="${r.tendencia == 'SUBE'}">
+                        <span aria-hidden="true">↑</span> Sube<th:block th:if="${r.deltaPorcentaje != null}" th:text="| (+${#numbers.formatDecimal(r.deltaPorcentaje, 1, 1)} %)|"></th:block>
+                    </span>
+                    <span class="tendencia tendencia-baja" th:if="${r.tendencia == 'BAJA'}">
+                        <span aria-hidden="true">↓</span> Baja<th:block th:if="${r.deltaPorcentaje != null}" th:text="| (${#numbers.formatDecimal(r.deltaPorcentaje, 1, 1)} %)|"></th:block>
+                    </span>
+                    <span class="tendencia tendencia-estable" th:if="${r.tendencia == 'ESTABLE'}">
+                        <span aria-hidden="true">→</span> Estable<th:block th:if="${r.deltaPorcentaje != null}" th:text="| (${r.deltaPorcentaje.signum() > 0 ? '+' : ''}${#numbers.formatDecimal(r.deltaPorcentaje, 1, 1)} %)|"></th:block>
+                    </span>
+                    <span class="tendencia tendencia-sin-ref" th:if="${r.tendencia == 'SIN_REFERENCIA'}">
+                        <span aria-hidden="true">—</span> Sin referencia
+                    </span>
+                </div>
                 <div class="banda" aria-hidden="true"
                      th:if="${r.maximo != null and r.minimo != null and r.promedio != null and r.maximo.signum() > 0}"
                      th:style="|--min:${r.minimo};--max:${r.maximo};--valor:${r.promedio};--escala:calc(${r.maximo} * 1.25)|">

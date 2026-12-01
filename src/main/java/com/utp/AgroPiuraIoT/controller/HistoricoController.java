@@ -51,8 +51,9 @@ public class HistoricoController {
         model.addAttribute("desde", desde);
         model.addAttribute("hasta", hasta);
         try {
-            model.addAttribute("puntos", historico.puntos(idCultivo, desde, hasta));
-            model.addAttribute("resumen", historico.resumen(idCultivo, desde, hasta));
+            HistoricoService.VistaHistorico vista = historico.cargarVista(idCultivo, desde, hasta);
+            model.addAttribute("puntos", vista.puntos());
+            model.addAttribute("resumen", vista.resumen());
         } catch (ReglaNegocioException e) {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("puntos", List.of());
