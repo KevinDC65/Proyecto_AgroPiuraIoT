@@ -17,6 +17,8 @@
 
         <p class="aviso ok" role="status" th:if="${mensaje}">
             <svg th:replace="~{components/icons :: icono('check-circulo')}"></svg><span th:text="${mensaje}"></span></p>
+        <p class="aviso error" role="alert" th:if="${error}">
+            <svg th:replace="~{components/icons :: icono('alerta')}"></svg><span th:text="${error}"></span></p>
 
         <section class="panel" aria-labelledby="t-notif">
             <div class="panel-cabeza">
@@ -43,6 +45,11 @@
                             <span class="estado severidad-leve" th:if="${n.alerta.severidad == null or n.alerta.severidad == 'leve'}">Leve</span>
                         </div>
                         <p th:text="${n.alerta.mensaje}">Humedad de suelo 28 % por debajo del mínimo 35 %</p>
+                        <p class="suave" th:if="${recomendaciones != null and recomendaciones[n.alerta.idAlerta] != null}"
+                           style="font-size:var(--t-sm);margin-top:0.25rem;">
+                            <strong>Recomendación:</strong>
+                            <span th:text="${recomendaciones[n.alerta.idAlerta]}"></span>
+                        </p>
                     </div>
                     <form th:action="@{/alertas/{id}/leida(id=${n.idNotificacion})}" method="post">
                         <button class="btn secundario chico" type="submit">
@@ -84,17 +91,31 @@
                         </td>
                         <td data-etiqueta="Episodio" class="mensaje-celda">
                             <span th:text="${a.mensaje}">Lectura fuera de rango</span>
+                            <span class="estado-nota" th:if="${recomendaciones != null and recomendaciones[a.idAlerta] != null}"
+                                  style="color:var(--tinta-2);margin-top:0.3rem;">
+                                <strong>Recomendación:</strong>
+                                <span th:text="${recomendaciones[a.idAlerta]}"></span>
+                            </span>
                             <span class="estado-nota" th:if="${a.fechaCierre != null}"
                                   th:text="'Cerrada el ' + ${#temporals.format(a.fechaCierre, 'dd/MM/yyyy HH:mm')}">Cerrada el 17/11/2026 10:15</span>
                         </td>
                         <td data-etiqueta="Estado">
                             <span class="estado alerta" th:if="${a.estado == 'abierta'}">Abierta</span>
                             <span class="estado ok" th:if="${a.estado != 'abierta'}">Cerrada</span>
-                            <span class="estado-nota" th:text="${a.atendida} ? 'Atendida' : 'Sin atender'">Sin atender</span>
+                            <span class="estado-nota" th:if="${!a.atendida}">Sin atender</span>
+                            <span class="estado-nota" th:if="${a.atendida}">
+                                Atendida<span th:if="${a.usuarioAtencion != null}" th:text="' por ' + ${a.usuarioAtencion.nombre}"></span><span th:if="${a.fechaAtencion != null}" th:text="' el ' + ${#temporals.format(a.fechaAtencion, 'dd/MM/yyyy HH:mm')}"></span>
+                            </span>
+                            <span class="estado-nota" th:if="${a.atendida and a.comentario != null and !#strings.isEmpty(a.comentario)}"
+                                  style="color:var(--tinta-2);" th:text="'Nota: ' + ${a.comentario}"></span>
                         </td>
                         <td class="td-acciones">
                             <div class="celda-acciones">
-                                <form th:if="${!a.atendida}" th:action="@{/alertas/{id}/atender(id=${a.idAlerta})}" method="post">
+                                <form th:if="${!a.atendida}" th:action="@{/alertas/{id}/atender(id=${a.idAlerta})}" method="post"
+                                      style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                                    <input class="control" type="text" name="comentario" maxlength="500"
+                                           placeholder="Comentario opcional" aria-label="Comentario de atención"
+                                           style="min-height:34px;padding:0.3rem 0.55rem;font-size:var(--t-sm);width:170px;">
                                     <button class="btn secundario chico" type="submit">
                                         <svg th:replace="~{components/icons :: icono('check')}"></svg> Marcar atendida</button>
                                 </form>

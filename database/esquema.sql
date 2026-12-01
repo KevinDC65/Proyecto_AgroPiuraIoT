@@ -1,7 +1,7 @@
 -- =====================================================================
 -- AgroPiura IoT - Esquema completo de la base de datos (PostgreSQL 15+)
 --
--- Crea las 15 tablas, secuencias, claves primarias y foráneas, y los
+-- Crea las 16 tablas, secuencias, claves primarias y foráneas, y los
 -- índices/restricciones de database/indices.sql. Pensado para una BD vacía:
 --
 --   createdb -h localhost -U postgres agropiura
@@ -45,7 +45,10 @@ CREATE TABLE public.alertas (
     direccion character varying(10) DEFAULT 'bajo'::character varying NOT NULL,
     valor_extremo numeric(10,2),
     cantidad_lecturas integer DEFAULT 1 NOT NULL,
-    fecha_cierre timestamp without time zone
+    fecha_cierre timestamp without time zone,
+    id_usuario_atencion integer,
+    fecha_atencion timestamp without time zone,
+    comentario character varying(500)
 );
 
 
@@ -306,6 +309,42 @@ CREATE SEQUENCE public.notificacion_usuario_id_notificacion_seq
 --
 
 ALTER SEQUENCE public.notificacion_usuario_id_notificacion_seq OWNED BY public.notificacion_usuario.id_notificacion;
+
+
+--
+-- Name: plantilla_umbral; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.plantilla_umbral (
+    id_plantilla_umbral integer NOT NULL,
+    tipo_cultivo character varying(100) NOT NULL,
+    id_tipo_sensor integer NOT NULL,
+    valor_minimo numeric(10,2),
+    valor_maximo numeric(10,2),
+    fuente character varying(500) NOT NULL,
+    url_fuente character varying(500),
+    notas character varying(500)
+);
+
+
+--
+-- Name: plantilla_umbral_id_plantilla_umbral_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.plantilla_umbral_id_plantilla_umbral_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: plantilla_umbral_id_plantilla_umbral_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.plantilla_umbral_id_plantilla_umbral_seq OWNED BY public.plantilla_umbral.id_plantilla_umbral;
 
 
 --
@@ -592,6 +631,13 @@ ALTER TABLE ONLY public.notificacion_usuario ALTER COLUMN id_notificacion SET DE
 
 
 --
+-- Name: plantilla_umbral id_plantilla_umbral; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plantilla_umbral ALTER COLUMN id_plantilla_umbral SET DEFAULT nextval('public.plantilla_umbral_id_plantilla_umbral_seq'::regclass);
+
+
+--
 -- Name: roles id_rol; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -705,6 +751,22 @@ ALTER TABLE ONLY public.notificacion_usuario
 
 
 --
+-- Name: plantilla_umbral plantilla_umbral_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plantilla_umbral
+    ADD CONSTRAINT plantilla_umbral_pkey PRIMARY KEY (id_plantilla_umbral);
+
+
+--
+-- Name: plantilla_umbral uq_plantilla_umbral_cultivo_tipo; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plantilla_umbral
+    ADD CONSTRAINT uq_plantilla_umbral_cultivo_tipo UNIQUE (tipo_cultivo, id_tipo_sensor);
+
+
+--
 -- Name: roles roles_nombre_rol_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -805,6 +867,13 @@ CREATE INDEX idx_alertas_umbral_estado ON public.alertas USING btree (id_umbral,
 
 
 --
+-- Name: idx_alertas_usuario_atencion; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_alertas_usuario_atencion ON public.alertas USING btree (id_usuario_atencion);
+
+
+--
 -- Name: idx_alerta_nodo_cultivo_estado; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -866,6 +935,13 @@ CREATE INDEX idx_notificacion_usuario_alerta ON public.notificacion_usuario USIN
 --
 
 CREATE INDEX idx_notificacion_usuario_no_leidas ON public.notificacion_usuario USING btree (id_usuario) WHERE (leido = false);
+
+
+--
+-- Name: idx_plantilla_umbral_tipo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_plantilla_umbral_tipo ON public.plantilla_umbral USING btree (tipo_cultivo);
 
 
 --
@@ -955,6 +1031,14 @@ ALTER TABLE ONLY public.alertas
 
 
 --
+-- Name: alertas alertas_id_usuario_atencion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alertas
+    ADD CONSTRAINT alertas_id_usuario_atencion_fkey FOREIGN KEY (id_usuario_atencion) REFERENCES public.usuarios(id_usuario) ON DELETE SET NULL;
+
+
+--
 -- Name: alerta_nodo alerta_nodo_id_cultivo_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1016,6 +1100,14 @@ ALTER TABLE ONLY public.notificacion_usuario
 
 ALTER TABLE ONLY public.notificacion_usuario
     ADD CONSTRAINT notificacion_usuario_id_usuario_fkey FOREIGN KEY (id_usuario) REFERENCES public.usuarios(id_usuario) ON DELETE CASCADE;
+
+
+--
+-- Name: plantilla_umbral plantilla_umbral_id_tipo_sensor_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plantilla_umbral
+    ADD CONSTRAINT plantilla_umbral_id_tipo_sensor_fkey FOREIGN KEY (id_tipo_sensor) REFERENCES public.tipo_sensor(id_tipo_sensor) ON DELETE CASCADE;
 
 
 --
