@@ -89,6 +89,11 @@ Todas las respuestas son JSON.
 | **401** | Falta el token Bearer, no es válido o fue revocado | `error` |
 | **403** | El token es válido pero el nodo fue desactivado por un administrador | `error` |
 | **404** | El nodo no existe o no tiene un sensor de ese tipo | `error` |
+| **409** | Dos envíos **simultáneos** de la misma lectura; el segundo choca con el índice único (A3). No reintentar | `error` |
+
+Las lecturas **repetidas** (mismo sensor y misma `fechaHora`, por ejemplo un reenvío tras un
+timeout) no son un error: se ignoran, se cuentan en `lecturasDuplicadas` y el `status` no
+cambia. Ver la sección 7.
 
 Las lecturas físicamente imposibles responden **200** a propósito: la solicitud era
 correcta y reenviarla no cambiaría el resultado. El nodo no debe reintentar; el problema
@@ -97,7 +102,7 @@ está en el sensor.
 **200 · todo guardado**
 ```json
 { "status": "ok", "lecturasProcesadas": 4, "alertasGeneradas": 1, "lecturasRechazadas": 0,
-  "mensaje": "Telemetría procesada exitosamente" }
+  "lecturasDuplicadas": 0, "mensaje": "Telemetría procesada exitosamente" }
 ```
 
 **200 · lote parcial**
@@ -135,6 +140,32 @@ enviaron lecturas (y cierra episodios abiertos de `nodo_sin_conexion` en `alerta
 **aunque alguna o todas las lecturas se hayan rechazado** por valor imposible (el nodo sí
 se comunicó). Una solicitud que termina en 400, 401, 403 o 404 no la actualiza.
 
+## 7. Lecturas repetidas y atrasadas (A3)
+
+Un nodo con mala señal puede no recibir la respuesta y **reenviar el mismo lote**. Para que
+eso no duplique datos ni alertas:
+
+- Una lectura se identifica por **sensor + `fechaHora`**. Si ya existe, se ignora: no se
+  guarda, no se evalúa contra los umbrales y se cuenta en `lecturasDuplicadas`.
+- La BD lo garantiza con el índice único `uq_lecturas_sensor_fecha (id_sensor, fecha_hora)`
+  (migración `2026-11-26_A3_lecturas_sin_duplicados.sql`). Si dos envíos iguales llegan a
+  la vez, el segundo recibe **409**.
+- Por eso el nodo **debe enviar `fechaHora`** (la hora de la medición, no la del envío).
+  Sin `fechaHora` la hora la pone el servidor y cada envío cuenta como una medición nueva.
+- La misma fecha en **otro** sensor no es duplicado.
+
+Respuesta a un reenvío:
+```json
+{ "status": "ok", "lecturasProcesadas": 0, "alertasGeneradas": 0, "lecturasRechazadas": 0,
+  "lecturasDuplicadas": 4,
+  "mensaje": "Telemetría procesada exitosamente; 4 lectura(s) ya registrada(s), ignorada(s)" }
+```
+
+**Lecturas atrasadas** (con `fechaHora` anterior a otras ya recibidas, por ejemplo las que el
+nodo guardó mientras no tenía red): se guardan y aparecen en el histórico en su lugar.
+*Pendiente B1:* que una lectura atrasada no reabra un episodio de alerta ya cerrado.
+
+## 8. Ejemplo con curl
 `NodoService` clasifica cada nodo como **En línea** (reportó en los últimos
 `agro.iot.nodo.minutos-en-linea`, por defecto 30 min), **Sin conexión** o **Inactivo**.
 
@@ -147,6 +178,7 @@ curl -X POST http://localhost:8080/api/telemetria \
   -d '{"idNodo":3,"lecturas":[{"tipoSensor":"humedad_suelo","valor":41.5}]}'
 ```
 
+## 9. Archivos
 Ver también los clientes listos para probar en [`iot/README.md`](../iot/README.md)
 (`esp32_agropiura.ino`, `simulador_nodo.py` y `simulador-nodo.ps1`).
 
@@ -162,4 +194,5 @@ Ver también los clientes listos para probar en [`iot/README.md`](../iot/README.
 | `model/RangoFisico.java` | Rangos físicos por tipo de sensor (usado en A1, A2 y B1) |
 | `model/dto/TelemetriaRequest.java`, `LecturaItemRequest.java`, `TelemetriaResponse.java` | Formato JSON |
 | `database/migraciones/2026-11-25_A1_token_y_conexion_nodo.sql` | Columnas `token_hash` y `ultima_conexion` |
+| `database/migraciones/2026-11-26_A3_lecturas_sin_duplicados.sql` | Índice único `uq_lecturas_sensor_fecha` |
 | `database/migraciones/2026-11-24_A2_api_telemetria_y_nodos.sql` | Tabla `alerta_nodo` e índices |
