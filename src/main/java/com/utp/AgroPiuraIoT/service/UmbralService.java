@@ -23,13 +23,16 @@ public class UmbralService {
     private final CultivoRepository cultivos;
     private final TipoSensorRepository tipos;
     private final AlertasService alertasService;
+    private final AuditoriaService auditoria;
 
     public UmbralService(UmbralRepository umbrales, CultivoRepository cultivos,
-                         TipoSensorRepository tipos, AlertasService alertasService) {
+                         TipoSensorRepository tipos, AlertasService alertasService,
+                         AuditoriaService auditoria) {
         this.umbrales = umbrales;
         this.cultivos = cultivos;
         this.tipos = tipos;
         this.alertasService = alertasService;
+        this.auditoria = auditoria;
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +53,12 @@ public class UmbralService {
      */
     @Transactional
     public Umbral guardar(Integer idCultivo, UmbralForm form) {
+        return guardar(idCultivo, form, null);
+    }
+
+    /** Guarda o actualiza el umbral del cultivo y registra el cambio en auditoría (C2). */
+    @Transactional
+    public Umbral guardar(Integer idCultivo, UmbralForm form, String correoActor) {
         validar(form);
         Cultivo cultivo = cultivos.findById(idCultivo)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Cultivo", idCultivo));
@@ -67,6 +76,13 @@ public class UmbralService {
         umbral.setValorMaximo(form.valorMaximo());
         Umbral guardado = umbrales.save(umbral);
         invalidarCache(cultivo);
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_UMBRAL_ACTUALIZADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                idCultivo,
+                "Umbral de " + tipoSensor.getNombreTipo() + " actualizado ("
+                        + form.valorMinimo() + " a " + form.valorMaximo() + ")");
         return guardado;
     }
 
@@ -80,9 +96,24 @@ public class UmbralService {
 
     @Transactional
     public void eliminar(Integer idCultivo, Integer idUmbral) {
+        eliminar(idCultivo, idUmbral, null);
+    }
+
+    /** Elimina un umbral del cultivo, invalida la caché y registra la acción en auditoría (C2). */
+    @Transactional
+    public void eliminar(Integer idCultivo, Integer idUmbral, String correoActor) {
         Umbral umbral = buscar(idCultivo, idUmbral);
+        String variable = umbral.getTipoSensor() != null
+                ? umbral.getTipoSensor().getNombreTipo()
+                : "#" + idUmbral;
         umbrales.delete(umbral);
         invalidarCache(umbral.getCultivo());
+        auditoria.registrarPorCorreo(
+                correoActor,
+                AuditoriaService.ACCION_UMBRAL_ELIMINADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                idCultivo,
+                "Umbral de " + variable + " eliminado");
     }
 
     /** Deja en blanco el cache del motor de alertas para los dispositivos del cultivo. */

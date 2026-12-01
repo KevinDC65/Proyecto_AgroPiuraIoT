@@ -76,10 +76,14 @@
             <div class="sidebar-pie">
                 <div class="plan"><strong>Plan Productor</strong>S/ 129 al mes</div>
                 <div class="usuario" sec:authorize="isAuthenticated()">
-                    <span class="avatar" aria-hidden="true"
-                          th:text="${#strings.substring(#authentication.name, 0, 1)}">a</span>
-                    <span class="usuario-correo" sec:authentication="name"
-                          th:title="${#authentication.name}">usuario@correo.com</span>
+                    <a th:href="@{/perfil}"
+                       th:attr="aria-current=${activo} == 'perfil' ? 'page' : null"
+                       th:title="'Mi perfil · ' + ${#authentication.name}"
+                       style="display:flex;align-items:center;gap:0.6rem;flex:1;min-width:0;text-decoration:none;color:var(--tinta-clara)">
+                        <span class="avatar" aria-hidden="true"
+                              th:text="${#strings.substring(#authentication.name, 0, 1)}">a</span>
+                        <span class="usuario-correo" sec:authentication="name">usuario@correo.com</span>
+                    </a>
                     <form th:action="@{/logout}" method="post">
                         <button type="submit" class="salir" title="Cerrar sesión">
                             <svg th:replace="~{components/icons :: icono('salir')}"></svg>

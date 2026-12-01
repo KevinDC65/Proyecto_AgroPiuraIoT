@@ -19,20 +19,38 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
  * Seguridad en dos cadenas separadas:
  * <ol>
  *   <li>{@code /api/**} (@Order 1): stateless, sin CSRF ni redirección al login,
- *       autenticación por token Bearer de nodo ({@code ROLE_NODO}) con respuestas JSON (A2).</li>
- *   <li>Resto de rutas web (@Order 2): formulario con sesión, CSRF activo y autorización
- *       por cultivo con {@code @PreAuthorize("@permisos...")} (RF-07, C1).</li>
+ *       autenticación por token Bearer de nodo ({@code ROLE_NODO}) con respuestas JSON (A2/C3).</li>
+ *   <li>Resto de rutas web (@Order 2): formulario con sesión, CSRF activo, cabeceras de
+ *       seguridad (CSP, Referrer-Policy, X-Frame-Options) y autorización por cultivo con
+ *       {@code @PreAuthorize("@permisos...")} (RF-07, C1, C2).</li>
  * </ol>
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    /**
+     * Política Content-Security-Policy (C2): permite recursos locales, Google Fonts,
+     * Leaflet desde unpkg y mosaicos de OpenStreetMap; bloquea embebido en iframes y
+     * envío de formularios a orígenes externos.
+     */
+    public static final String POLITICA_CSP =
+            "default-src 'self'; "
+                    + "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; "
+                    + "font-src 'self' https://fonts.gstatic.com; "
+                    + "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
+                    + "connect-src 'self'; "
+                    + "frame-ancestors 'none'; "
+                    + "base-uri 'self'; "
+                    + "form-action 'self'";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -92,7 +110,12 @@ public class SecurityConfig {
                 .logout(logout -> logout
                         .logoutSuccessUrl("/?logout")
                         .deleteCookies("JSESSIONID")
-                        .permitAll());
+                        .permitAll())
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(POLITICA_CSP))
+                        .referrerPolicy(ref -> ref.policy(
+                                ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .frameOptions(frame -> frame.deny()));
         return http.build();
     }
 }

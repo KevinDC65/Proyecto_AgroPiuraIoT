@@ -4,6 +4,7 @@ import com.utp.AgroPiuraIoT.exception.ReglaNegocioException;
 import com.utp.AgroPiuraIoT.model.dto.CultivoForm;
 import com.utp.AgroPiuraIoT.model.entity.Cultivo;
 import com.utp.AgroPiuraIoT.security.PermisosCultivo;
+import com.utp.AgroPiuraIoT.service.AuditoriaService;
 import com.utp.AgroPiuraIoT.service.CultivoService;
 import com.utp.AgroPiuraIoT.service.NodoService;
 import com.utp.AgroPiuraIoT.service.SimuladorService;
@@ -11,6 +12,7 @@ import com.utp.AgroPiuraIoT.util.excel.CultivoExcelExporter;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -39,13 +41,16 @@ public class CultivoController {
     private final NodoService nodos;
     private final SimuladorService simulador;
     private final PermisosCultivo permisos;
+    private final AuditoriaService auditoria;
 
     public CultivoController(CultivoService cultivos, NodoService nodos,
-                             SimuladorService simulador, PermisosCultivo permisos) {
+                             SimuladorService simulador, PermisosCultivo permisos,
+                             AuditoriaService auditoria) {
         this.cultivos = cultivos;
         this.nodos = nodos;
         this.simulador = simulador;
         this.permisos = permisos;
+        this.auditoria = auditoria;
     }
 
     @GetMapping
@@ -105,20 +110,21 @@ public class CultivoController {
     @PreAuthorize("@permisos.puedeAdministrar(#id, authentication)")
     public String actualizar(@PathVariable Integer id,
                              @Valid @ModelAttribute("form") CultivoForm form,
-                             BindingResult errores, Model model, RedirectAttributes flash) {
+                             BindingResult errores, Authentication auth,
+                             Model model, RedirectAttributes flash) {
         if (errores.hasErrors()) {
             model.addAttribute("cultivoId", id);
             return "cultivos/form";
         }
-        cultivos.actualizar(id, form);
+        cultivos.actualizar(id, form, auth.getName());
         flash.addFlashAttribute("mensaje", "Cultivo actualizado");
         return "redirect:/cultivos/" + id;
     }
 
     @PostMapping("/{id:\\d+}/eliminar")
     @PreAuthorize("@permisos.puedeAdministrar(#id, authentication)")
-    public String eliminar(@PathVariable Integer id, RedirectAttributes flash) {
-        cultivos.eliminar(id);
+    public String eliminar(@PathVariable Integer id, Authentication auth, RedirectAttributes flash) {
+        cultivos.eliminar(id, auth.getName());
         flash.addFlashAttribute("mensaje", "Cultivo eliminado");
         return "redirect:/cultivos";
     }
@@ -165,9 +171,10 @@ public class CultivoController {
     @PreAuthorize("@permisos.puedeAdministrar(#id, authentication)")
     public String asignarDispositivo(@PathVariable Integer id,
                                      @RequestParam(required = false) Integer idDispositivo,
+                                     Authentication auth,
                                      RedirectAttributes flash) {
         try {
-            cultivos.asignarDispositivo(id, idDispositivo);
+            cultivos.asignarDispositivo(id, idDispositivo, auth.getName());
             flash.addFlashAttribute("mensaje", "Nodo #" + idDispositivo + " asignado");
         } catch (ReglaNegocioException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -177,7 +184,14 @@ public class CultivoController {
 
     @GetMapping("/exportar.xlsx")
     public ResponseEntity<byte[]> exportar(Authentication auth) throws IOException {
-        byte[] archivo = CultivoExcelExporter.exportar(cultivos.listarPara(auth.getName()));
+        List<Cultivo> lista = cultivos.listarPara(auth.getName());
+        byte[] archivo = CultivoExcelExporter.exportar(lista);
+        auditoria.registrarPorCorreo(
+                auth.getName(),
+                AuditoriaService.ACCION_REPORTE_EXPORTADO,
+                AuditoriaService.ENTIDAD_CULTIVO,
+                null,
+                "Exportación Excel de " + lista.size() + " cultivo(s)");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename("cultivos.xlsx").build().toString())

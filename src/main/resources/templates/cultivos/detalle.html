@@ -135,6 +135,10 @@
                         <span class="enlace-icono"><svg th:replace="~{components/icons :: icono('usuarios')}"></svg></span>
                         <span><strong>Accesos</strong><span class="suave">Quién colabora en este cultivo y con qué rol</span></span>
                         <span class="flecha"><svg th:replace="~{components/icons :: icono('chevron')}"></svg></span></a></li>
+                    <li th:if="${puedeAdministrar}"><a class="enlace" th:href="@{/cultivos/{id}/actividad(id=${cultivo.idCultivo})}">
+                        <span class="enlace-icono"><svg th:replace="~{components/icons :: icono('escudo')}"></svg></span>
+                        <span><strong>Actividad</strong><span class="suave">Registro de cambios y acciones administrativas</span></span>
+                        <span class="flecha"><svg th:replace="~{components/icons :: icono('chevron')}"></svg></span></a></li>
                 </ul>
             </section>
         </div>

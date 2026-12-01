@@ -2,6 +2,8 @@ package com.utp.AgroPiuraIoT.security;
 
 import com.utp.AgroPiuraIoT.model.entity.DispositivoIoT;
 import com.utp.AgroPiuraIoT.repository.DispositivoIoTRepository;
+import com.utp.AgroPiuraIoT.service.NodoTokenService;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -9,8 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Validación de tokens Bearer para la API de telemetría (A2), unificada con
- * los tokens BCrypt generados por {@link com.utp.AgroPiuraIoT.service.NodoTokenService} (A1).
+ * Validación de tokens Bearer O(1) para la API de telemetría (A2/C3), unificada con
+ * los tokens estructurados {@code ap_<idNodo>_<secreto>} generados por
+ * {@link NodoTokenService}.
+ * <p>
+ * Extrae {@code idNodo} del prefijo para consultar una única fila por clave primaria y
+ * ejecutar a lo sumo una verificación BCrypt, evitando escaneos O(N) vulnerables a DoS.
  * Nunca escribe el token en texto plano en logs.
  */
 @Service
@@ -27,7 +33,7 @@ public class TokenNodoService {
     }
 
     /**
-     * Valida un token Bearer contra los hashes BCrypt almacenados en {@code dispositivo_iot}.
+     * Valida un token Bearer en O(1) contra el hash BCrypt del nodo identificado en el prefijo.
      * Distingue entre nodo válido activo, nodo inactivo (403) y token inválido (401).
      */
     @Transactional(readOnly = true)
@@ -36,7 +42,15 @@ public class TokenNodoService {
             return ResultadoValidacion.invalido();
         }
         String token = tokenPlano.trim();
-        for (DispositivoIoT dispositivo : dispositivos.findByTokenHashIsNotNull()) {
+        Optional<Integer> idNodo = NodoTokenService.extraerIdNodo(token);
+        if (idNodo.isEmpty()) {
+            log.warn("Token Bearer con formato inválido rechazado en /api/telemetria");
+            return ResultadoValidacion.invalido();
+        }
+
+        Optional<DispositivoIoT> encontrado = dispositivos.findById(idNodo.get());
+        if (encontrado.isPresent()) {
+            DispositivoIoT dispositivo = encontrado.get();
             if (dispositivo.tieneToken() && passwordEncoder.matches(token, dispositivo.getTokenHash())) {
                 if (!dispositivo.estaActivo()) {
                     log.warn("Intento de telemetría rechazado: nodo {} inactivo", dispositivo.getIdDispositivo());
@@ -45,7 +59,8 @@ public class TokenNodoService {
                 return ResultadoValidacion.valido(dispositivo.getIdDispositivo());
             }
         }
-        log.warn("Token Bearer rechazado en /api/telemetria");
+
+        log.warn("Token Bearer rechazado para nodo {} en /api/telemetria", idNodo.get());
         return ResultadoValidacion.invalido();
     }
 
